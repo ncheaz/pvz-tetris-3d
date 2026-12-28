@@ -1,0 +1,53 @@
+:root {
+  --lawn-green-light: #6ec447;
+  --lawn-green-dark: #4ca22e;
+  --wood-dark: #4a2e19;
+  --wood-mid: #744726;
+  --wood-light: #a66c3c;
+  --sun-gold: #ffd54f;
+  --zombie-teal: #6f8f6b;
+  --danger-red: #e53935;
+  --frost-cyan: #4fc3f7;
+  --text-cream: #fff8e7;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Trebuchet MS', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: linear-gradient(180deg, #64b5f6 0%, #a5d6a7 55%, #388e3c 100%);
+  color: var(--text-cream);
+}
+
+#canvas-container {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+#hud-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.boot-banner {
+  pointer-events: auto;
+  max-width: 480px;
+  margin: 15vh auto;
+  padding: 2rem;
+  border-radius: 16px;
+  background: rgba(74, 46, 25, 0.92);
+  border: 3px solid var(--wood-light);
+  text-align: center;
+}
