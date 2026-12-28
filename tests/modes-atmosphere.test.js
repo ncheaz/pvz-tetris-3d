@@ -1,10 +1,20 @@
 import { describe, it, expect } from 'vitest';
+import * as THREE from 'three';
 import {
   PIECE_TYPES,
   PLANTS,
   ZOMBIE_ARCHETYPES,
   MODES,
 } from '../src/engine/constants.js';
+import {
+  DayNightCycle,
+  FIREFLY_COUNT,
+  PUMPKIN_POSITIONS,
+} from '../src/scene/dayNightCycle.js';
+import {
+  CAMERA_PRESETS,
+  DEFENDER_POSITIONS,
+} from '../src/scene/lawnScene.js';
 import {
   ATMOSPHERE_PHASES,
   ATMOSPHERE_PHASE_SEQUENCE,
@@ -319,5 +329,123 @@ describe('achievement evaluation', () => {
       'night-watch',
     ]);
     expect(reloaded.evaluateAchievements({ wave: 5 }).newlyUnlocked).toEqual([]);
+  });
+});
+
+describe('DayNightCycle and camera framing polish', () => {
+  it('tracks day/sunset/night phases safely when the scene is unavailable', () => {
+    const cycle = new DayNightCycle({
+      atmosphereHooks: {
+        scene: null,
+        skyColor: '#74c7f7',
+        sunLight: null,
+        hemiLight: null,
+        fog: null,
+        wellGroup: null,
+      },
+    });
+    expect(cycle.getState()).toEqual({
+      phase: 'day',
+      label: 'DAY',
+      icon: '☀️',
+      nightFactor: 0,
+    });
+
+    expect(cycle.update(1, 16).phase).toBe('day');
+    expect(cycle.update(3, 16).phase).toBe('sunset');
+    expect(cycle.update(5, 16).phase).toBe('night');
+    expect(cycle.update(7, 16).phase).toBe('day');
+    expect(cycle.setPhase('sunset').phase).toBe('sunset');
+    expect(cycle.nightPropsGroup).toBeNull();
+    expect(cycle.pumpkins).toEqual([]);
+    expect(cycle.fireflies).toEqual([]);
+    expect(() => {
+      cycle.update(5, 500);
+      cycle.dispose();
+    }).not.toThrow();
+  });
+
+  it('attaches pumpkins/fireflies and smoothly transitions lighting, sky, and fog', () => {
+    const scene = new THREE.Scene();
+    const skyColor = new THREE.Color(0x74c7f7);
+    scene.background = skyColor;
+    scene.fog = new THREE.Fog(0x8fd6ff, 44, 95);
+    const sunLight = new THREE.DirectionalLight(0xfff5d6, 1.35);
+    const hemiLight = new THREE.HemisphereLight(0xcbeeff, 0x3b7a2a, 0.78);
+
+    const cycle = new DayNightCycle({
+      atmosphereHooks: {
+        scene,
+        skyColor,
+        sunLight,
+        hemiLight,
+        fog: scene.fog,
+        wellGroup: null,
+      },
+      transitionDuration: 0.5,
+    });
+
+    const propsGroup = cycle.nightPropsGroup;
+    expect(propsGroup).toBeTruthy();
+    expect(scene.children).toContain(propsGroup);
+    expect(cycle.pumpkins).toHaveLength(2);
+    expect(cycle.fireflies).toHaveLength(FIREFLY_COUNT);
+    expect(FIREFLY_COUNT).toBe(28);
+    expect(PUMPKIN_POSITIONS).toEqual([
+      { x: -5.8, z: 1.4 },
+      { x: 5.6, z: 2.6 },
+    ]);
+    expect(cycle.pumpkins.map((p) => [p.position.x, p.position.z])).toEqual([
+      [-5.8, 1.4],
+      [5.6, 2.6],
+    ]);
+    expect(cycle.fireflies.every((f) => f.visible === false)).toBe(true);
+    expect(cycle.pumpkins.every((p) => p.userData.light.intensity === 0)).toBe(true);
+
+    cycle.update(3, 1000);
+    expect(cycle.getState().phase).toBe('sunset');
+    expect(cycle.getState().nightFactor).toBeCloseTo(0.45, 5);
+    expect(scene.background.getHex()).toBe(0xf48c52);
+    expect(scene.fog.color.getHex()).toBe(0xe67e4d);
+    expect(scene.fog.near).toBeCloseTo(38, 5);
+    expect(scene.fog.far).toBeCloseTo(86, 5);
+    expect(sunLight.color.getHex()).toBe(0xffb36b);
+    expect(sunLight.intensity).toBeCloseTo(1.05, 5);
+    expect(hemiLight.color.getHex()).toBe(0xffc699);
+    expect(hemiLight.groundColor.getHex()).toBe(0x422e22);
+    expect(hemiLight.intensity).toBeCloseTo(0.62, 5);
+    expect(cycle.fireflies.some((f) => f.visible)).toBe(true);
+    expect(cycle._fireflyMaterial.opacity).toBeGreaterThan(0);
+    expect(cycle.pumpkins.every((p) => p.userData.light.intensity > 0)).toBe(true);
+
+    cycle.update(5, 1000);
+    expect(cycle.getState().phase).toBe('night');
+    expect(cycle.getState().nightFactor).toBeCloseTo(1, 5);
+    expect(scene.background.getHex()).toBe(0x162244);
+    expect(scene.fog.color.getHex()).toBe(0x1d2b4f);
+    expect(sunLight.color.getHex()).toBe(0x9bb8ff);
+    expect(sunLight.intensity).toBeCloseTo(0.58, 5);
+    expect(hemiLight.intensity).toBeCloseTo(0.48, 5);
+    expect(cycle._fireflyMaterial.opacity).toBeCloseTo(0.95, 5);
+    expect(cycle.pumpkins.every((p) => p.userData.faceMaterial.emissiveIntensity > 1)).toBe(true);
+
+    // Mid-transition samples stay between the previous and target palettes.
+    cycle.update(7, 100);
+    const midIntensity = sunLight.intensity;
+    expect(midIntensity).toBeGreaterThan(0.58);
+    expect(midIntensity).toBeLessThan(1.35);
+
+    cycle.dispose();
+    expect(scene.children).not.toContain(propsGroup);
+    expect(cycle.nightPropsGroup).toBeNull();
+  });
+
+  it('frames the classic camera and defenders clear of the well rim', () => {
+    expect(CAMERA_PRESETS.classic.position).toEqual([1.8, 11.6, 31.2]);
+    expect(CAMERA_PRESETS.classic.lookAt).toEqual([1.8, 10.2, 0]);
+    expect(DEFENDER_POSITIONS).toHaveLength(3);
+    for (const defender of DEFENDER_POSITIONS) {
+      expect(defender.x).toBe(6.55);
+    }
   });
 });

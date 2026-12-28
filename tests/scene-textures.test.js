@@ -259,8 +259,8 @@ describe('camera presets and scene fallback', () => {
   it('exposes the 3 designed camera presets in cycle order', () => {
     expect([...CAMERA_PRESET_NAMES]).toEqual(['classic', 'isometric', 'dramatic']);
     expect(getCameraPresets()).toBe(CAMERA_PRESETS);
-    expect(CAMERA_PRESETS.classic.position).toEqual([1.5, 11.2, 26.5]);
-    expect(CAMERA_PRESETS.classic.lookAt).toEqual([1.5, 9.8, 0]);
+    expect(CAMERA_PRESETS.classic.position).toEqual([1.8, 11.6, 31.2]);
+    expect(CAMERA_PRESETS.classic.lookAt).toEqual([1.8, 10.2, 0]);
     expect(CAMERA_PRESETS.isometric.position).toEqual([-7.5, 16.5, 24.5]);
     expect(CAMERA_PRESETS.isometric.lookAt).toEqual([1.8, 9.2, 0]);
     expect(CAMERA_PRESETS.dramatic.position).toEqual([2.2, 7.2, 25.0]);
