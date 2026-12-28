@@ -166,6 +166,67 @@ describe('GameHud', () => {
     expect(query(root, 'score-value').textContent).toBe('0');
   });
 
+  it('REV-001: Enter starts the HUD selected mode and focused buttons keep native activation', () => {
+    hud = new GameHud(root, {
+      onStart: (mode) => {
+        const resolved = mode || hud.getSelectedMode();
+        startedModes.push(resolved);
+        engine.start(resolved);
+      },
+      onRestart: () => engine.restart(),
+      onTogglePause: () => engine.togglePause(),
+      onResume: () => engine.resume(),
+      onPowerUp: (id) => engine.usePowerUp(id),
+      onCycleCamera: () => {},
+    });
+    const startedModes = [];
+    hud.update(engine.getSnapshot());
+    expect(hud.getSelectedMode()).toBe('adventure');
+
+    query(root, 'mode-zen').click();
+    expect(hud.getSelectedMode()).toBe('zen');
+
+    controls = new InputController(engine, {
+      onStart: () => {
+        const resolved = hud.getSelectedMode();
+        startedModes.push(resolved);
+        engine.start(resolved);
+        hud.showGameplay();
+        hud.update(engine.getSnapshot());
+      },
+    }).attach(window);
+
+    // A focused mode button must receive native keyboard activation, not a
+    // hijacked global Enter/Space shortcut.
+    const zenButton = query(root, 'mode-zen');
+    zenButton.focus();
+    const enterOnButton = new KeyboardEvent('keydown', {
+      code: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
+    zenButton.dispatchEvent(enterOnButton);
+    expect(enterOnButton.defaultPrevented).toBe(false);
+    expect(engine.status).toBe('idle');
+    expect(startedModes).toEqual([]);
+
+    const spaceOnButton = new KeyboardEvent('keydown', {
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+    });
+    zenButton.dispatchEvent(spaceOnButton);
+    expect(spaceOnButton.defaultPrevented).toBe(false);
+    expect(engine.status).toBe('idle');
+
+    zenButton.blur();
+    const enterEvent = pressKey('Enter');
+    expect(enterEvent.defaultPrevented).toBe(true);
+    expect(engine.status).toBe('playing');
+    expect(engine.mode).toBe('zen');
+    expect(startedModes).toEqual(['zen']);
+  });
+
   it('renders Hold and Next previews for all seven PvZ plant pieces', () => {
     engine.start('adventure');
     engine.hold();
@@ -271,6 +332,32 @@ describe('InputController', () => {
     expect(stub.moveLeft).toHaveBeenCalledTimes(3);
     controller.update(90); // two more repeats
     expect(stub.moveLeft).toHaveBeenCalledTimes(5);
+  });
+
+  it('does not hijack Enter/Space on interactive targets outside gameplay and calls onStart without a mode override', () => {
+    const onStart = vi.fn();
+    const controller = new InputController(engine, { ...handlers, onStart });
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+
+    for (const code of ['Enter', 'Space']) {
+      const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      expect(controller.handleKeyDown(event)).toBe(false);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(onStart).not.toHaveBeenCalled();
+
+    const windowEnter = new KeyboardEvent('keydown', {
+      code: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
+    expect(controller.handleKeyDown(windowEnter)).toBe(true);
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onStart.mock.calls[0]).toEqual([]);
+
+    button.remove();
   });
 
   it('handles camera cycling, pause toggling, power-up hotkeys, and ignores typing targets', () => {

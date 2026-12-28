@@ -17,10 +17,27 @@ const POWERUP_KEYS = Object.freeze({
   Numpad3: 'jalapeno',
 });
 
+const INTERACTIVE_TAGS = new Set(['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA']);
+const ACTIVATION_KEYS = new Set(['Enter', 'NumpadEnter', 'Space']);
+
 function isTypingTarget(target) {
   if (!target || typeof target !== 'object') return false;
   const tag = String(target.tagName || '').toUpperCase();
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target.isContentEditable);
+}
+
+function isInteractiveTarget(target) {
+  if (!target || typeof target !== 'object') return false;
+  const tag = String(target.tagName || '').toUpperCase();
+  if (INTERACTIVE_TAGS.has(tag)) return true;
+  if (typeof target.closest === 'function') {
+    try {
+      return Boolean(target.closest('button, a, input, select, textarea'));
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 export class InputController {
@@ -110,6 +127,12 @@ export class InputController {
     const isCtrlModifier = code === 'ControlLeft' || code === 'ControlRight';
     if (event.ctrlKey && !isCtrlModifier) return false;
 
+    // REV-001: never hijack native Enter/Space activation of focused controls
+    // while outside active gameplay (start screen, pause/game-over buttons).
+    if (status !== 'playing' && ACTIVATION_KEYS.has(code) && isInteractiveTarget(event.target)) {
+      return false;
+    }
+
     // Global controls available outside active gameplay.
     if (code === 'KeyV') {
       if (!event.repeat) this.handlers.onCycleCamera?.();
@@ -122,8 +145,8 @@ export class InputController {
       }
       return false;
     }
-    if (code === 'Enter' && status === 'idle') {
-      if (!event.repeat) this.handlers.onStart?.(this.engine?.mode || 'adventure');
+    if ((code === 'Enter' || code === 'NumpadEnter') && status === 'idle') {
+      if (!event.repeat) this.handlers.onStart?.();
       return true;
     }
     if (code === 'KeyR' && (status === 'gameover' || status === 'paused')) {

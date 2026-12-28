@@ -1,8 +1,11 @@
 import './styles/main.css';
 import { GameEngine } from './engine/gameEngine.js';
 import { LawnScene } from './scene/lawnScene.js';
+import { DayNightCycle } from './scene/dayNightCycle.js';
+import { LeaderboardStore } from './modes/modeRegistry.js';
 import { GameHud } from './ui/hud.js';
 import { InputController } from './ui/controls.js';
+import { mountAlmanacUI } from './ui/almanacModal.js';
 
 export const HIGH_SCORE_STORAGE_KEY = 'pvz-tetris-3d:highscore';
 
@@ -49,7 +52,7 @@ export function bootstrapApp(options = {}) {
   };
 
   const startGame = (mode) => {
-    engine.start(mode);
+    engine.start(mode || hud.getSelectedMode());
     hud.showGameplay();
     syncHud();
   };
@@ -127,6 +130,45 @@ export function bootstrapApp(options = {}) {
   // `scene.getAtmosphereHooks()` => { scene, skyColor, sunLight, hemiLight,
   // fog, wellGroup }. The HUD top-bar mount is [data-testid="hud-extensions"].
   // =========================================================================
+  const atmosphere = new DayNightCycle({
+    atmosphereHooks: typeof scene.getAtmosphereHooks === 'function' ? scene.getAtmosphereHooks() : null,
+  });
+  const leaderboard = new LeaderboardStore();
+  let almanacPausedByOverlay = false;
+  const hudExtensionsMount = hudRoot.querySelector('[data-testid="hud-extensions"]');
+  const almanac = mountAlmanacUI({
+    mountEl: hudExtensionsMount,
+    overlayRoot: hudRoot,
+    leaderboardStore: leaderboard,
+    onOpen: () => {
+      if (engine.status === 'playing') {
+        engine.pause();
+        almanacPausedByOverlay = true;
+      }
+      syncHud();
+    },
+    onClose: () => {
+      if (almanacPausedByOverlay && engine.status === 'paused') {
+        engine.resume();
+      }
+      almanacPausedByOverlay = false;
+      syncHud();
+    },
+  });
+  almanac.setAtmosphere(atmosphere.getState());
+
+  const unsubscribeAtmosphereGameOver = engine.on('gameOver', () => {
+    const snapshot = engine.getSnapshot();
+    leaderboard.recordRun({
+      mode: snapshot.mode,
+      score: snapshot.score,
+      wave: snapshot.wave,
+      lines: snapshot.lines,
+    });
+    leaderboard.evaluateAchievements(snapshot);
+    almanac.refresh();
+  });
+  // =========================================================================
 
   let rafId = 0;
   let lastFrameTime = 0;
@@ -142,6 +184,10 @@ export function bootstrapApp(options = {}) {
     engine.tick(dtMs);
 
     const snapshot = engine.getSnapshot();
+    const atmosphereState = atmosphere.update(snapshot.wave ?? 1, dtMs);
+    almanac.setAtmosphere(atmosphereState);
+    const achievementResult = leaderboard.evaluateAchievements(snapshot);
+    if (achievementResult.newlyUnlocked.length > 0) almanac.refresh();
     scene.render(snapshot, dtMs);
     hud.update(snapshot);
 
@@ -167,6 +213,9 @@ export function bootstrapApp(options = {}) {
     if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
     controls.detach();
     unsubscribeEngine();
+    unsubscribeAtmosphereGameOver();
+    almanac.dispose();
+    atmosphere.dispose();
     if (typeof scene.dispose === 'function') scene.dispose();
   };
 
@@ -176,6 +225,9 @@ export function bootstrapApp(options = {}) {
     engine,
     scene,
     hud,
+    atmosphere,
+    almanac,
+    leaderboard,
     dispose,
   };
 

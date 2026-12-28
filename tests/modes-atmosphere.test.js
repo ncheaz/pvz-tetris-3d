@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+// @vitest-environment jsdom
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   PIECE_TYPES,
@@ -28,6 +29,7 @@ import {
   getAtmospherePhase,
   getAtmospherePhaseForWave,
 } from '../src/modes/modeRegistry.js';
+import { mountAlmanacUI } from '../src/ui/almanacModal.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -447,5 +449,105 @@ describe('DayNightCycle and camera framing polish', () => {
     for (const defender of DEFENDER_POSITIONS) {
       expect(defender.x).toBe(6.55);
     }
+  });
+});
+
+describe('Crazy Dave Almanac UI', () => {
+  const activeMounts = [];
+
+  afterEach(() => {
+    while (activeMounts.length) {
+      const entry = activeMounts.pop();
+      entry.almanac?.dispose();
+      entry.root?.remove();
+    }
+  });
+
+  function mountAlmanac({ store = new LeaderboardStore({ storage: createMemoryStorage() }), onOpen, onClose } = {}) {
+    const root = document.createElement('div');
+    root.id = 'hud-root';
+    const mountEl = document.createElement('div');
+    mountEl.setAttribute('data-testid', 'hud-extensions');
+    root.appendChild(mountEl);
+    document.body.appendChild(root);
+    const almanac = mountAlmanacUI({
+      mountEl,
+      overlayRoot: root,
+      leaderboardStore: store,
+      onOpen,
+      onClose,
+    });
+    activeMounts.push({ root, almanac });
+    return { root, mountEl, almanac, store };
+  }
+
+  it('mounts atmosphere badge, Almanac button, and hidden modal overlay', () => {
+    const { root, mountEl, almanac } = mountAlmanac();
+    const badge = mountEl.querySelector('[data-testid="atmosphere-badge"]');
+    const button = mountEl.querySelector('[data-testid="almanac-btn"]');
+    const modal = root.querySelector('[data-testid="almanac-modal"]');
+
+    expect(badge).toBeTruthy();
+    expect(button).toBeTruthy();
+    expect(button.textContent).toContain('Almanac');
+    expect(modal).toBeTruthy();
+    expect(modal.hidden).toBe(true);
+    expect(almanac.isOpen()).toBe(false);
+    expect(badge.textContent).toBe('☀️ DAY');
+    expect(badge.dataset.phase).toBe('day');
+
+    const cycle = new DayNightCycle({ atmosphereHooks: { scene: null } });
+    almanac.setAtmosphere(cycle.update(3, 16));
+    expect(badge.textContent).toBe('🌅 SUNSET');
+    expect(badge.dataset.phase).toBe('sunset');
+    almanac.setAtmosphere(cycle.update(5, 16));
+    expect(badge.textContent).toBe('🌙 NIGHT');
+    expect(badge.dataset.phase).toBe('night');
+  });
+
+  it('opens with 7 plants, switches to 4 zombies and leaderboard/badges, and closes cleanly', () => {
+    const onOpen = vi.fn();
+    const onClose = vi.fn();
+    const store = new LeaderboardStore({ storage: createMemoryStorage() });
+    store.recordRun({ mode: 'adventure', score: 4321, wave: 4, lines: 22 });
+    store.evaluateAchievements({ stats: { tetrises: 1 }, wave: 3 });
+    const { root, mountEl, almanac } = mountAlmanac({ store, onOpen, onClose });
+
+    const modal = root.querySelector('[data-testid="almanac-modal"]');
+    mountEl.querySelector('[data-testid="almanac-btn"]').click();
+    expect(almanac.isOpen()).toBe(true);
+    expect(modal.hidden).toBe(false);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+
+    const plantsPanel = root.querySelector('[data-testid="almanac-panel-plants"]');
+    const zombiesPanel = root.querySelector('[data-testid="almanac-panel-zombies"]');
+    const leaderboardPanel = root.querySelector('[data-testid="almanac-panel-leaderboard"]');
+    expect(plantsPanel.hidden).toBe(false);
+    expect(plantsPanel.querySelectorAll('.almanac-plant-card')).toHaveLength(7);
+
+    root.querySelector('[data-testid="almanac-tab-zombies"]').click();
+    expect(zombiesPanel.hidden).toBe(false);
+    expect(plantsPanel.hidden).toBe(true);
+    expect(zombiesPanel.querySelectorAll('.almanac-zombie-card')).toHaveLength(4);
+
+    root.querySelector('[data-testid="almanac-tab-leaderboard"]').click();
+    expect(leaderboardPanel.hidden).toBe(false);
+    expect(leaderboardPanel.textContent).toContain('4321');
+    expect(leaderboardPanel.querySelectorAll('.almanac-achievement-card')).toHaveLength(6);
+    expect(
+      leaderboardPanel
+        .querySelector('[data-achievement-id="first-tetris"]')
+        .classList.contains('unlocked'),
+    ).toBe(true);
+    expect(
+      leaderboardPanel
+        .querySelector('[data-achievement-id="night-watch"]')
+        .classList.contains('locked'),
+    ).toBe(true);
+
+    root.querySelector('[data-testid="almanac-close-btn"]').click();
+    expect(almanac.isOpen()).toBe(false);
+    expect(modal.hidden).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
