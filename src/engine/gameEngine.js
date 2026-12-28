@@ -93,6 +93,8 @@ export class GameEngine {
     const initialHighScore = Number(options.highScore);
     this.highScore = Number.isFinite(initialHighScore) && initialHighScore > 0 ? initialHighScore : 0;
     this._listeners = new Map();
+    this.onListenerError =
+      typeof options.onListenerError === 'function' ? options.onListenerError : null;
     this._resetState(this.initialMode);
     if (options.autoStart) {
       this.status = 'playing';
@@ -215,8 +217,17 @@ export class GameEngine {
       for (const listener of [...set]) {
         try {
           listener(data);
-        } catch {
-          // Listener failures must never break the deterministic simulation.
+        } catch (error) {
+          // Listener failures must never break the deterministic simulation,
+          // but they must stay diagnosable instead of failing silently.
+          if (this.onListenerError) {
+            try {
+              this.onListenerError(error, { event: name, payload: data });
+            } catch (hookError) {
+              console.error('[GameEngine] onListenerError callback threw.', hookError);
+            }
+          }
+          console.error(`[GameEngine] Listener for "${name}" threw.`, error);
         }
       }
     };
@@ -773,8 +784,11 @@ export class GameEngine {
         }
       }
     }
-    for (const row of clearedRows) {
-      this.board[row] = emptyRow();
+    if (clearedRows.length > 0) {
+      const clearedSet = new Set(clearedRows);
+      const remainingRows = this.board.filter((_, row) => !clearedSet.has(row));
+      const freshRows = clearedRows.map(() => emptyRow());
+      this.board = [...freshRows, ...remainingRows];
     }
 
     const lines = clearedRows.length;

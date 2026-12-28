@@ -125,6 +125,13 @@ export class LawnScene {
     this._activeSig = 'none';
     this._ghostSig = 'none';
     this._fallbackFlash = 0;
+    this._renderFailures = 0;
+    this._renderErrorReported = false;
+    this._renderFailureThreshold =
+      Number.isFinite(Number(options.renderFailureThreshold)) &&
+      Number(options.renderFailureThreshold) >= 1
+        ? Math.floor(Number(options.renderFailureThreshold))
+        : 3;
 
     const { width, height } = this._measureViewport();
     this._width = width;
@@ -640,9 +647,53 @@ export class LawnScene {
       this._updateProjectiles(dtSeconds);
       if (this.particles) this.particles.update(dtSeconds);
       this.renderer.render(this.scene, this.camera);
-    } catch {
-      // Never let a transient render failure crash the gameplay loop.
+      this._renderFailures = 0;
+    } catch (error) {
+      // Never let a render failure crash the gameplay loop, but make it visible
+      // and switch to the 2D fallback if the failure persists.
+      this._reportRenderFailure(error);
     }
+  }
+
+  _reportRenderFailure(error) {
+    this._renderFailures += 1;
+    if (!this._renderErrorReported) {
+      this._renderErrorReported = true;
+      if (typeof this.options.onRenderError === 'function') {
+        try {
+          this.options.onRenderError(error);
+        } catch (hookError) {
+          console.error('[LawnScene] onRenderError callback threw.', hookError);
+        }
+      }
+      console.error('[LawnScene] WebGL render failed; gameplay loop protected.', error);
+    }
+    if (this._renderFailures >= this._renderFailureThreshold) {
+      console.error(
+        `[LawnScene] WebGL render failed ${this._renderFailures} consecutive frames; switching to 2D fallback renderer.`,
+      );
+      this._switchToFallbackRenderer();
+    }
+  }
+
+  _switchToFallbackRenderer() {
+    if (this.mode !== 'webgl') return;
+    if (this.canvas && this.canvas.parentNode) {
+      this.canvas.parentNode.removeChild(this.canvas);
+    }
+    if (this.renderer && typeof this.renderer.dispose === 'function') {
+      try {
+        this.renderer.dispose();
+      } catch {
+        /* ignore dispose failures during fallback */
+      }
+    }
+    this.renderer = null;
+    this.scene = null;
+    this.camera = null;
+    this.canvas = null;
+    this._renderFailures = 0;
+    this._initFallback();
   }
 
   _syncBoard(snapshot) {

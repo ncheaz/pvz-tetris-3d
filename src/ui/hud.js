@@ -199,7 +199,7 @@ function buildMarkup() {
         <div class="wave-info">
           <span class="wave-label">WAVE</span>
           <strong data-testid="wave-value">1</strong>
-          <div class="wave-meter" role="progressbar" aria-label="Wave progress">
+          <div class="wave-meter" data-testid="wave-progress" role="progressbar" aria-label="Wave progress">
             <div class="wave-meter-fill" data-role="wave-fill"></div>
           </div>
         </div>

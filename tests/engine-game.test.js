@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { GameEngine } from '../src/engine/gameEngine.js';
 import { COLS, TOTAL_ROWS, TIMING, POWER_UPS, LAWNMOWERS_START } from '../src/engine/constants.js';
 import { snapshotZombie } from '../src/engine/zombies.js';
@@ -218,6 +218,45 @@ describe('GameEngine line clears, combos, B2B and T-Spins', () => {
     expect(tetris.stats.tetrises).toBe(1);
     expect(tetris.getSnapshot().lastActionBanner).toContain('TETRIS');
     expect(events.some((e) => e.type === 'peaVolley' && e.payload.mega === true)).toBe(true);
+  });
+
+  it('collapses rows after clearing lines so blocks above drop down', () => {
+    const single = createEngine();
+    single.board[18][9] = makeCell('O');
+    clearSingleRow(single, false);
+    expect(single.lines).toBe(1);
+    expect(single.board[18][9]).toBeNull();
+    expect(single.board[19][9]).toEqual(makeCell('O'));
+    expect(single.board.every((row) => row.length === COLS)).toBe(true);
+    expect(single.board.length).toBe(TOTAL_ROWS);
+
+    const triple = createEngine();
+    triple.board[10][9] = makeCell('T');
+    clearRowsWithVerticalI(triple, [19, 20, 21]);
+    expect(triple.lines).toBe(3);
+    expect(triple.board[10][9]).toBeNull();
+    expect(triple.board[13][9]).toEqual(makeCell('T'));
+  });
+
+  it('keeps simulation isolated and reports listener failures', () => {
+    const listenerErrors = [];
+    const engine = createEngine({
+      onListenerError: (error, meta) => listenerErrors.push({ error, meta }),
+    });
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      engine.on('restart', () => {
+        throw new Error('listener boom');
+      });
+      expect(() => engine.restart()).not.toThrow();
+      expect(engine.status).toBe('playing');
+      expect(listenerErrors).toHaveLength(1);
+      expect(listenerErrors[0].error.message).toBe('listener boom');
+      expect(listenerErrors[0].meta.event).toBe('restart');
+      expect(consoleSpy).toHaveBeenCalled();
+    } finally {
+      consoleSpy.mockRestore();
+    }
   });
 
   it('awards combo bonus on consecutive clears and resets on a dry lock', () => {

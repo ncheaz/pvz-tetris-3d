@@ -72,6 +72,10 @@ describe('GameHud', () => {
     expect(gameplayHud.hidden).toBe(false);
     expect(query(root, 'sun-count').textContent).toBe('50');
 
+    const waveProgress = query(root, 'wave-progress');
+    expect(waveProgress).toBeTruthy();
+    expect(waveProgress.getAttribute('role')).toBe('progressbar');
+
     const extensionSlot = query(root, 'hud-extensions');
     expect(extensionSlot).toBeTruthy();
     expect(gameplayHud.contains(extensionSlot)).toBe(true);

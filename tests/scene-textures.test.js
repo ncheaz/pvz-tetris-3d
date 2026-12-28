@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PLANTS, PIECE_TYPES, COLS, TOTAL_ROWS, LANES } from '../src/engine/constants.js';
@@ -292,6 +292,48 @@ describe('camera presets and scene fallback', () => {
     expect(() => scene.handleEvent('explosion', {})).not.toThrow();
     expect(() => scene.handleEvent('peaVolley', { targetLanes: [0, 2] })).not.toThrow();
     expect(() => scene.resize()).not.toThrow();
+    expect(() => scene.dispose()).not.toThrow();
+  });
+
+  it('reports render failures and switches to 2D fallback after repeated failures', () => {
+    const container = {
+      clientWidth: 1024,
+      clientHeight: 768,
+      children: [],
+      appendChild(child) {
+        this.children.push(child);
+      },
+      removeChild() {},
+    };
+    const errors = [];
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const scene = createLawnScene(container, {
+      onRenderError: (error) => errors.push(error),
+      renderFailureThreshold: 3,
+    });
+    try {
+      scene.mode = 'webgl';
+      scene.renderer = { render: vi.fn(), dispose: vi.fn() };
+      scene.scene = {};
+      scene.camera = {};
+      scene._syncBoard = () => {
+        throw new Error('sync boom');
+      };
+
+      expect(() => scene.render({ board: [] }, 16)).not.toThrow();
+      expect(errors).toHaveLength(1);
+      expect(errors[0].message).toBe('sync boom');
+      expect(consoleSpy).toHaveBeenCalled();
+      expect(scene.mode).toBe('webgl');
+
+      scene.render({ board: [] }, 16);
+      expect(scene.mode).toBe('webgl');
+      scene.render({ board: [] }, 16);
+      expect(scene.mode).toBe('fallback-2d');
+      expect(scene.renderer).toBeNull();
+    } finally {
+      consoleSpy.mockRestore();
+    }
     expect(() => scene.dispose()).not.toThrow();
   });
 
