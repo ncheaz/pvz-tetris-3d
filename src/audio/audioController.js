@@ -303,7 +303,8 @@ export function mountAudioController(options = {}) {
         soundEngine.play('rotate');
         break;
       case 'hardDrop':
-        soundEngine.play('hardDrop');
+        // hardDrop() locks immediately and emits pieceLock with hardDrop: true,
+        // so the single hard-drop SFX is owned by the pieceLock branch below.
         break;
       case 'pieceLock':
         soundEngine.play(data.hardDrop ? 'hardDrop' : 'pieceLock');

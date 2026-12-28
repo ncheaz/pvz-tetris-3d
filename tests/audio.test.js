@@ -9,6 +9,7 @@ import {
   DEFAULT_AUDIO_PREFS,
 } from '../src/audio/audioController.js';
 import { GameEngine } from '../src/engine/gameEngine.js';
+import { TIMING } from '../src/engine/constants.js';
 
 class MockParam {
   constructor(value = 0) {
@@ -530,10 +531,6 @@ describe('AudioController HUD widget and engine wiring', () => {
     engine.hardDrop();
     expect(controller.getState().lastSound).toBe('hardDrop');
 
-    engine._emit('pieceLock', { hardDrop: false });
-    expect(controller.getState().lastSound).toBe('pieceLock');
-    engine._emit('pieceLock', { hardDrop: true });
-    expect(controller.getState().lastSound).toBe('hardDrop');
     engine._emit('lineClear', { lines: 2 });
     expect(controller.getState().lastSound).toBe('lineClear');
     engine._emit('lineClear', { count: 4 });
@@ -544,8 +541,6 @@ describe('AudioController HUD widget and engine wiring', () => {
     expect(controller.getState().lastSound).toBe('tSpin');
     engine._emit('sunEarned', {});
     expect(controller.getState().lastSound).toBe('sunEarned');
-    engine._emit('zombieHit', {});
-    expect(controller.getState().lastSound).toBe('zombieHit');
     engine._emit('zombieDefeated', {});
     expect(controller.getState().lastSound).toBe('zombieDefeated');
 
@@ -571,8 +566,65 @@ describe('AudioController HUD widget and engine wiring', () => {
     expect(controller.music.isPlaying()).toBe(false);
 
     const state = controller.getState();
-    expect(state.playedCount).toBeGreaterThanOrEqual(17);
+    expect(state.playedCount).toBeGreaterThanOrEqual(16);
     expect(state.storageKey).toBe(AUDIO_STORAGE_KEY);
+  });
+
+  it('plays pieceLock on gravity locks and triggers hardDrop exactly once via real engine actions', () => {
+    mount();
+    engine.start('adventure');
+    const soundEngine = controller.soundEngine;
+
+    while (engine.softDrop()) {
+      /* settle the active piece on the stack */
+    }
+    engine.tick(TIMING.lockDelayMs);
+    expect(controller.getState().lastSound).toBe('pieceLock');
+
+    const beforeHardDrop = soundEngine.playedHistory.length;
+    expect(engine.hardDrop()).toBe(true);
+    const droppedSounds = soundEngine.playedHistory.slice(beforeHardDrop);
+    expect(droppedSounds.filter((name) => name === 'hardDrop')).toHaveLength(1);
+    expect(droppedSounds).not.toContain('pieceLock');
+    expect(controller.getState().lastSound).toBe('hardDrop');
+  });
+
+  it('plays zombieHit for non-lethal damage and zombieDefeated on kills via real engine actions', () => {
+    mount();
+    engine.start('adventure');
+    const soundEngine = controller.soundEngine;
+
+    const hits = [];
+    engine.on('zombieHit', (payload) => hits.push(payload));
+    const survivor = engine.spawnZombie({
+      type: 'buckethead',
+      lane: 1,
+      x: 0.8,
+      hp: 200,
+      maxHp: 200,
+    });
+
+    engine.addSun(300, 'test');
+    expect(engine.usePowerUp('cherryBomb')).toBe(true);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({
+      id: survivor.id,
+      type: 'buckethead',
+      lane: 1,
+      hp: 50,
+      maxHp: 200,
+      damage: 150,
+      cause: 'cherryBomb',
+    });
+    expect(soundEngine.playedHistory).toContain('zombieHit');
+
+    const defeated = [];
+    engine.on('zombieDefeated', (payload) => defeated.push(payload));
+    const doomed = engine.spawnZombie({ type: 'basic', lane: 2, x: 0.8, hp: 30 });
+    expect(engine.usePowerUp('cherryBomb')).toBe(true);
+    expect(defeated.map((payload) => payload.id)).toContain(doomed.id);
+    expect(hits).toHaveLength(1);
+    expect(soundEngine.playedHistory).toContain('zombieDefeated');
   });
 
   it('unlocks on first user gesture and drives music lifecycle with game state', () => {
