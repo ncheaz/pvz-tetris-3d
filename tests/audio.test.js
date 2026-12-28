@@ -1,6 +1,14 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SoundEngine, SFX_NAMES } from '../src/audio/soundEngine.js';
 import { LawnMusicSequencer } from '../src/audio/lawnMusic.js';
+import {
+  mountAudioController,
+  createAudioController,
+  AUDIO_STORAGE_KEY,
+  DEFAULT_AUDIO_PREFS,
+} from '../src/audio/audioController.js';
+import { GameEngine } from '../src/engine/gameEngine.js';
 
 class MockParam {
   constructor(value = 0) {
@@ -361,5 +369,260 @@ describe('LawnMusicSequencer', () => {
     expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
     expect(() => headless.dispose()).not.toThrow();
     expect(headless.isPlaying()).toBe(false);
+  });
+});
+
+function createMemoryStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => {
+      data.set(key, String(value));
+    },
+    removeItem: (key) => {
+      data.delete(key);
+    },
+  };
+}
+
+function readStoredPrefs(storage) {
+  return JSON.parse(storage.getItem(AUDIO_STORAGE_KEY));
+}
+
+function queryTestId(root, testId) {
+  return root.querySelector(`[data-testid="${testId}"]`);
+}
+
+describe('AudioController HUD widget and engine wiring', () => {
+  let mountEl;
+  let engine;
+  let mock;
+  let storage;
+  let controller;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mountEl = document.createElement('div');
+    mountEl.dataset.testid = 'hud-extensions';
+    document.body.appendChild(mountEl);
+    engine = new GameEngine({ mode: 'adventure', seed: 7 });
+    mock = createMockContextClass();
+    storage = createMemoryStorage();
+    controller = null;
+  });
+
+  afterEach(() => {
+    if (controller) controller.dispose();
+    controller = null;
+    mountEl.remove();
+    vi.useRealTimers();
+  });
+
+  function mount(overrides = {}) {
+    controller = mountAudioController({
+      engine,
+      mountEl,
+      storage,
+      AudioContextClass: mock.MockAudioContext,
+      ...overrides,
+    });
+    return controller;
+  }
+
+  it('mounts controls in hud-extensions with accessible defaults', () => {
+    mount();
+    const controls = queryTestId(mountEl, 'audio-controls');
+    const toggle = queryTestId(mountEl, 'audio-toggle-btn');
+    const slider = queryTestId(mountEl, 'volume-slider');
+
+    expect(controls).toBeTruthy();
+    expect(mountEl.contains(controls)).toBe(true);
+    expect(toggle).toBeTruthy();
+    expect(slider).toBeTruthy();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle.textContent).toContain('SFX ON');
+    expect(slider.min).toBe('0');
+    expect(slider.max).toBe('100');
+    expect(slider.value).toBe('65');
+    expect(slider.getAttribute('aria-label')).toBe('Master Volume');
+    expect(controller.getState().muted).toBe(false);
+    expect(controller.getState().volume).toBeCloseTo(DEFAULT_AUDIO_PREFS.volume, 5);
+    expect(typeof createAudioController).toBe('function');
+  });
+
+  it('toggles mute, reflects aria-pressed/label, and persists preferences', () => {
+    mount();
+    const toggle = queryTestId(mountEl, 'audio-toggle-btn');
+
+    toggle.click();
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.textContent).toMatch(/MUTED/);
+    expect(controller.getState().muted).toBe(true);
+    expect(readStoredPrefs(storage)).toEqual({ muted: true, volume: 0.65 });
+
+    toggle.click();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle.textContent).toContain('SFX ON');
+    expect(controller.getState().muted).toBe(false);
+    expect(readStoredPrefs(storage)).toEqual({ muted: false, volume: 0.65 });
+  });
+
+  it('updates volume from the slider and persists 0..1 volume', () => {
+    mount();
+    const slider = queryTestId(mountEl, 'volume-slider');
+
+    slider.value = '35';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(controller.getState().volume).toBeCloseTo(0.35, 5);
+    expect(readStoredPrefs(storage)).toEqual({ muted: false, volume: 0.35 });
+    expect(slider.getAttribute('aria-valuetext')).toBe('35%');
+
+    slider.value = '100';
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(controller.getState().volume).toBe(1);
+    expect(readStoredPrefs(storage).volume).toBe(1);
+  });
+
+  it('restores saved mute and volume preferences on mount', () => {
+    storage = createMemoryStorage({
+      [AUDIO_STORAGE_KEY]: JSON.stringify({ muted: true, volume: 0.3 }),
+    });
+    mount();
+    const toggle = queryTestId(mountEl, 'audio-toggle-btn');
+    const slider = queryTestId(mountEl, 'volume-slider');
+
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.textContent).toMatch(/MUTED/);
+    expect(slider.value).toBe('30');
+    expect(controller.getState().muted).toBe(true);
+    expect(controller.getState().volume).toBeCloseTo(0.3, 5);
+  });
+
+  it('falls back to defaults on corrupt or throwing storage without throwing', () => {
+    storage = createMemoryStorage({ [AUDIO_STORAGE_KEY]: '{broken json' });
+    expect(() => mount()).not.toThrow();
+    expect(controller.getState().muted).toBe(false);
+    expect(controller.getState().volume).toBeCloseTo(0.65, 5);
+
+    controller.dispose();
+    controller = null;
+    const throwingStorage = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(() => mount({ storage: throwingStorage })).not.toThrow();
+    expect(() => controller.toggleMute()).not.toThrow();
+    expect(() => controller.setVolume(0.2)).not.toThrow();
+  });
+
+  it('maps engine events to matching procedural SFX and music state', () => {
+    mount();
+    engine.start('adventure');
+
+    engine.moveLeft();
+    expect(controller.getState().lastSound).toBe('move');
+    engine.rotateCW();
+    expect(controller.getState().lastSound).toBe('rotate');
+    engine.hardDrop();
+    expect(controller.getState().lastSound).toBe('hardDrop');
+
+    engine._emit('pieceLock', { hardDrop: false });
+    expect(controller.getState().lastSound).toBe('pieceLock');
+    engine._emit('pieceLock', { hardDrop: true });
+    expect(controller.getState().lastSound).toBe('hardDrop');
+    engine._emit('lineClear', { lines: 2 });
+    expect(controller.getState().lastSound).toBe('lineClear');
+    engine._emit('lineClear', { count: 4 });
+    expect(controller.getState().lastSound).toBe('tetris');
+    engine._emit('peaVolley', {});
+    expect(controller.getState().lastSound).toBe('peaVolley');
+    engine._emit('tSpin', {});
+    expect(controller.getState().lastSound).toBe('tSpin');
+    engine._emit('sunEarned', {});
+    expect(controller.getState().lastSound).toBe('sunEarned');
+    engine._emit('zombieHit', {});
+    expect(controller.getState().lastSound).toBe('zombieHit');
+    engine._emit('zombieDefeated', {});
+    expect(controller.getState().lastSound).toBe('zombieDefeated');
+
+    engine.addSun(300, 'test');
+    expect(engine.usePowerUp('cherryBomb')).toBe(true);
+    expect(controller.getState().lastSound).toBe('cherryBomb');
+    engine._emit('powerUpUsed', { id: 'iceShroom' });
+    expect(controller.getState().lastSound).toBe('iceShroom');
+    expect(controller.music.frozen).toBe(true);
+    engine._emit('freezeEnd', {});
+    expect(controller.music.frozen).toBe(false);
+    engine._emit('powerUpUsed', { id: 'jalapeno' });
+    expect(controller.getState().lastSound).toBe('jalapeno');
+
+    engine._emit('lawnmowerTriggered', {});
+    expect(controller.getState().lastSound).toBe('lawnmower');
+    engine._emit('waveStart', { wave: 4 });
+    expect(controller.getState().lastSound).toBe('waveApproaching');
+    expect(controller.music.wave).toBe(4);
+
+    engine._emit('gameOver', {});
+    expect(controller.getState().lastSound).toBe('gameOver');
+    expect(controller.music.isPlaying()).toBe(false);
+
+    const state = controller.getState();
+    expect(state.playedCount).toBeGreaterThanOrEqual(17);
+    expect(state.storageKey).toBe(AUDIO_STORAGE_KEY);
+  });
+
+  it('unlocks on first user gesture and drives music lifecycle with game state', () => {
+    mount();
+    expect(controller.getState().unlocked).toBe(false);
+    expect(controller.music.isPlaying()).toBe(false);
+
+    // Idle state stays silent even after unlock.
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(controller.getState().unlocked).toBe(true);
+    expect(controller.music.isPlaying()).toBe(false);
+
+    engine.start('adventure');
+    expect(controller.music.isPlaying()).toBe(true);
+
+    controller.syncState({ status: 'paused', wave: 2, freezeTimer: 0 });
+    expect(controller.music.isPlaying()).toBe(false);
+    controller.syncState({ status: 'playing', wave: 2, freezeTimer: 0 });
+    expect(controller.music.isPlaying()).toBe(true);
+    expect(controller.music.wave).toBe(2);
+
+    controller.syncState({ status: 'playing', wave: 2, freezeTimer: 2500 });
+    expect(controller.music.frozen).toBe(true);
+    controller.syncState({ status: 'playing', wave: 2, freezeTimer: 0 });
+    expect(controller.music.frozen).toBe(false);
+
+    controller.toggleMute();
+    expect(controller.music.isPlaying()).toBe(false);
+    controller.toggleMute();
+    expect(controller.music.isPlaying()).toBe(true);
+
+    controller.syncState({ status: 'gameover', wave: 3, freezeTimer: 0 });
+    expect(controller.music.isPlaying()).toBe(false);
+  });
+
+  it('disposes listeners and DOM cleanly and stays silent without Web Audio', () => {
+    document.body.appendChild(mountEl);
+    mount({ AudioContextClass: null });
+    const controls = queryTestId(mountEl, 'audio-controls');
+    expect(controls).toBeTruthy();
+    expect(controller.getState().supported).toBe(false);
+    expect(() => window.dispatchEvent(new Event('pointerdown'))).not.toThrow();
+    expect(() => controller.toggleMute()).not.toThrow();
+    expect(() => controller.syncState({ status: 'playing', wave: 1, freezeTimer: 0 })).not.toThrow();
+
+    // Gesture listeners are removed on dispose and controls unmount.
+    controller.dispose();
+    expect(queryTestId(mountEl, 'audio-controls')).toBeNull();
+    expect(() => window.dispatchEvent(new Event('keydown'))).not.toThrow();
+    expect(controller.music.isPlaying()).toBe(false);
+    controller = null;
   });
 });
