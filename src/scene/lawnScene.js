@@ -400,6 +400,7 @@ export class LawnScene {
   // -------------------------------------------------------------------------
 
   _applyCameraPreset(name) {
+    if (typeof name !== 'string' || !Object.hasOwn(CAMERA_PRESETS, name)) return false;
     const preset = CAMERA_PRESETS[name];
     if (!preset) return false;
     this.cameraPreset = name;
@@ -412,7 +413,9 @@ export class LawnScene {
   }
 
   setCameraPreset(name) {
-    if (!CAMERA_PRESETS[name]) return this.cameraPreset;
+    if (typeof name !== 'string' || !Object.hasOwn(CAMERA_PRESETS, name)) {
+      return this.cameraPreset;
+    }
     this._applyCameraPreset(name);
     return this.cameraPreset;
   }
@@ -1036,7 +1039,7 @@ export class LawnScene {
       }
       for (const zombie of zombies) {
         const ex = Math.max(0, Math.min(1.2, Number.isFinite(zombie.x) ? zombie.x : 1));
-        const zx = lanesRight - ex * (lanesRight - lanesLeft);
+        const zx = lanesLeft + ex * (lanesRight - lanesLeft);
         const zy = h * 0.32 + (Number.isFinite(zombie.lane) ? zombie.lane : 0) * (h * 0.11);
         const chilled = Boolean(zombie.chilled || zombie.chillTimer > 0);
         const bodyColor = chilled ? '#81d4fa' : '#6b5b4d';

@@ -237,6 +237,42 @@ describe('InputController', () => {
     expect(engine.score).toBeGreaterThan(scoreBefore);
   });
 
+  it('does not over-repeat horizontal moves after a frame spike crosses DAS', () => {
+    const stub = {
+      status: 'playing',
+      moveLeft: vi.fn(),
+      moveRight: vi.fn(),
+    };
+    const controller = new InputController(stub, {}, { dasDelayMs: 170, arrMs: 45 });
+    controller.handleKeyDown({ code: 'ArrowRight' });
+    expect(stub.moveRight).toHaveBeenCalledTimes(1);
+
+    // A single 200ms frame crosses DAS with 30ms overrun: exactly one ARR repeat.
+    controller.update(200);
+    expect(stub.moveRight).toHaveBeenCalledTimes(2);
+    expect(controller._arrTimer).toBeCloseTo(30, 5);
+  });
+
+  it('advances ARR cadence across multiple frames after DAS expires', () => {
+    const stub = {
+      status: 'playing',
+      moveLeft: vi.fn(),
+      moveRight: vi.fn(),
+    };
+    const controller = new InputController(stub, {}, { dasDelayMs: 170, arrMs: 45 });
+    controller.handleKeyDown({ code: 'ArrowLeft' });
+    expect(stub.moveLeft).toHaveBeenCalledTimes(1);
+
+    controller.update(170); // DAS expires -> one repeat
+    expect(stub.moveLeft).toHaveBeenCalledTimes(2);
+    controller.update(44); // not yet due
+    expect(stub.moveLeft).toHaveBeenCalledTimes(2);
+    controller.update(1); // 45ms elapsed -> one repeat
+    expect(stub.moveLeft).toHaveBeenCalledTimes(3);
+    controller.update(90); // two more repeats
+    expect(stub.moveLeft).toHaveBeenCalledTimes(5);
+  });
+
   it('handles camera cycling, pause toggling, power-up hotkeys, and ignores typing targets', () => {
     engine.start('adventure');
 

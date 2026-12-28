@@ -601,6 +601,24 @@ describe('GameEngine Sun economy and power-ups', () => {
     expect(engine.sun).toBe(50 - POWER_UPS.iceShroom.cost);
     expect(events.some((e) => e.type === 'powerUpDenied')).toBe(true);
   });
+
+  it('rejects inherited Object.prototype keys as power-up IDs without corrupting state', () => {
+    const engine = createEngine();
+    const events = collectEvents(engine);
+    const before = {
+      sun: engine.sun,
+      used: engine.stats.powerUpsUsed,
+      freezeTimer: engine.freezeTimer,
+    };
+    for (const inherited of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {
+      expect(engine.usePowerUp(inherited)).toBe(false);
+    }
+    expect(engine.sun).toBe(before.sun);
+    expect(Number.isFinite(engine.sun)).toBe(true);
+    expect(engine.stats.powerUpsUsed).toBe(before.used);
+    expect(engine.freezeTimer).toBe(before.freezeTimer);
+    expect(events.some((e) => e.type === 'powerUpUsed')).toBe(false);
+  });
 });
 
 describe('GameEngine lifecycle and snapshots', () => {

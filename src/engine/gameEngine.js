@@ -459,8 +459,9 @@ export class GameEngine {
 
   usePowerUp(id) {
     if (this.status !== 'playing') return false;
+    if (typeof id !== 'string' || !Object.hasOwn(POWER_UPS, id)) return false;
     const def = POWER_UPS[id];
-    if (!def) return false;
+    if (!def || typeof def !== 'object') return false;
     if (this.sun < def.cost) {
       this._emit('powerUpDenied', { id, cost: def.cost, sun: this.sun });
       return false;

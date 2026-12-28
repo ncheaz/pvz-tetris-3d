@@ -191,6 +191,35 @@ describe('3D entity builders', () => {
     }
   });
 
+  it('keeps zombie chill tinting to emissive-capable materials only', () => {
+    for (const type of ['basic', 'conehead', 'buckethead', 'flag']) {
+      const rig = createZombieVisual(type);
+      const { tintMaterials } = rig.userData;
+      expect(tintMaterials.length).toBeGreaterThan(0);
+      for (const mat of tintMaterials) {
+        expect(mat.emissive).toBeTruthy();
+        expect(mat.emissive.isColor).toBe(true);
+        expect(mat.isMeshStandardMaterial).toBe(true);
+      }
+      // Eye whites/pupils are MeshBasicMaterial and must not be tinted.
+      const basicEyes = [];
+      rig.traverse((node) => {
+        if (node.isMesh && node.material.isMeshBasicMaterial && node.geometry?.type === 'SphereGeometry') {
+          basicEyes.push(node.material);
+        }
+      });
+      for (const mat of basicEyes) {
+        expect(tintMaterials).not.toContain(mat);
+        expect(mat.emissive).toBeUndefined();
+      }
+      expect(() => setZombieChilled(rig, true)).not.toThrow();
+      expect(() => setZombieChilled(rig, false)).not.toThrow();
+      for (const mat of basicEyes) {
+        expect(mat.emissive).toBeUndefined();
+      }
+    }
+  });
+
   it('builds defenders, lawnmowers, projectiles, and backyard props', () => {
     const pea = createPeashooterDefender();
     expect(pea.userData.kind).toBe('peashooter');
@@ -269,6 +298,25 @@ describe('camera presets and scene fallback', () => {
     expect(scene.cycleCameraPreset()).toBe('dramatic');
     expect(scene.cycleCameraPreset()).toBe('classic');
     expect(scene.setCameraPreset('unknown')).toBe('classic');
+    for (const inherited of ['toString', 'constructor', 'hasOwnProperty']) {
+      expect(scene.setCameraPreset(inherited)).toBe('classic');
+      expect(scene._applyCameraPreset(inherited)).toBe(false);
+      expect(scene.getRendererInfo().cameraPreset).toBe('classic');
+    }
+
+    // Rejecting prototype keys must also be safe in WebGL mode where a preset
+    // lookup would otherwise be spread into camera.position.set(...).
+    scene.mode = 'webgl';
+    scene.camera = {
+      position: { set: vi.fn() },
+      lookAt: vi.fn(),
+      updateProjectionMatrix: vi.fn(),
+    };
+    expect(scene.setCameraPreset('toString')).toBe('classic');
+    expect(scene._applyCameraPreset('constructor')).toBe(false);
+    expect(scene.camera.position.set).not.toHaveBeenCalled();
+    scene.mode = 'fallback-2d';
+    scene.camera = null;
 
     const hooks = scene.getAtmosphereHooks();
     expect(hooks).toEqual(
@@ -293,6 +341,59 @@ describe('camera presets and scene fallback', () => {
     expect(() => scene.handleEvent('peaVolley', { targetLanes: [0, 2] })).not.toThrow();
     expect(() => scene.resize()).not.toThrow();
     expect(() => scene.dispose()).not.toThrow();
+  });
+
+  it('renders fallback zombies marching from the right spawn toward the left porch', () => {
+    const container = {
+      clientWidth: 1000,
+      clientHeight: 600,
+      children: [],
+      appendChild(child) {
+        this.children.push(child);
+      },
+      removeChild() {},
+    };
+    const drawZombieBodyX = (engineX) => {
+      const rects = [];
+      const ctx = {
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        globalAlpha: 1,
+        createLinearGradient() {
+          return { addColorStop() {} };
+        },
+        fillRect(x, y, w, h) {
+          rects.push({ x, y, w, h });
+        },
+        strokeRect() {},
+        beginPath() {},
+        closePath() {},
+        moveTo() {},
+        lineTo() {},
+        arc() {},
+        fill() {},
+        stroke() {},
+      };
+      const scene = createLawnScene(container);
+      scene.canvas = { width: 1000, height: 600 };
+      scene._ctx = ctx;
+      scene._renderFallback({
+        board: [],
+        active: null,
+        zombies: [{ id: 1, type: 'basic', lane: 0, x: engineX, hp: 30, maxHp: 30 }],
+      });
+      const body = rects.find((r) => r.w === 20 && r.h === 30);
+      expect(body).toBeTruthy();
+      scene.dispose();
+      return body.x + 10;
+    };
+
+    const spawnX = drawZombieBodyX(1);
+    const breachX = drawZombieBodyX(0);
+    expect(spawnX).toBeCloseTo(960, 5);
+    expect(breachX).toBeCloseTo(560, 5);
+    expect(spawnX).toBeGreaterThan(breachX);
   });
 
   it('reports render failures and switches to 2D fallback after repeated failures', () => {

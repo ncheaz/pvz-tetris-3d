@@ -213,20 +213,33 @@ export class InputController {
     else this.engine.moveRight?.();
   }
 
+  _applyHorizontalRepeats() {
+    const arr = Math.max(1, this.arrMs);
+    while (this._arrTimer >= arr) {
+      this._arrTimer -= arr;
+      if (this._activeDir < 0) this.engine.moveLeft?.();
+      else this.engine.moveRight?.();
+    }
+  }
+
   update(dtMs) {
     const delta = Math.max(0, Number(dtMs) || 0);
     if (delta <= 0 || this._status() !== 'playing') return;
 
     if (this._activeDir !== 0) {
-      this._dasTimer -= delta;
-      if (this._dasTimer <= 0) {
-        this._arrTimer += delta - Math.max(0, this._dasTimer);
-        this._dasTimer = 0;
-        while (this._arrTimer >= this.arrMs) {
-          this._arrTimer -= this.arrMs;
-          if (this._activeDir < 0) this.engine.moveLeft?.();
-          else this.engine.moveRight?.();
+      if (this._dasTimer > 0) {
+        this._dasTimer -= delta;
+        if (this._dasTimer <= 0) {
+          // DAS just expired: schedule the first ARR repeat at the DAS
+          // boundary and carry only the remaining overrun forward.
+          const overrun = -this._dasTimer;
+          this._dasTimer = 0;
+          this._arrTimer += overrun + this.arrMs;
+          this._applyHorizontalRepeats();
         }
+      } else {
+        this._arrTimer += delta;
+        this._applyHorizontalRepeats();
       }
     }
 

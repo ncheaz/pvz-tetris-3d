@@ -350,9 +350,22 @@ function makeBox(w, h, d, color, roughness = 0.8, metalness = 0.05) {
   return mesh;
 }
 
+function hasEmissiveChannel(material) {
+  return Boolean(
+    material &&
+      material.emissive &&
+      typeof material.emissive === 'object' &&
+      material.emissive.isColor,
+  );
+}
+
 function tagMaterials(root, bucket) {
   root.traverse((node) => {
-    if (node.isMesh && node.material && node.material.color && !bucket.includes(node.material)) {
+    if (
+      node.isMesh &&
+      hasEmissiveChannel(node.material) &&
+      !bucket.includes(node.material)
+    ) {
       bucket.push(node.material);
     }
   });
@@ -561,7 +574,7 @@ export function setZombieChilled(group, chilled) {
   if (!data || data.chilled === chilled) return;
   data.chilled = chilled;
   for (const mat of data.tintMaterials) {
-    if (!mat) continue;
+    if (!hasEmissiveChannel(mat)) continue;
     if (chilled) {
       mat.emissive = new THREE.Color(ZOMBIE_COLORS.chilled);
       mat.emissiveIntensity = 0.55;
