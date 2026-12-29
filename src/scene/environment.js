@@ -308,8 +308,8 @@ function buildColonialHouse({ maps, bumps, windowMaterials, ownedTextures }) {
   });
   const windowGlassMat = makeWindowMaterial(windowMaterials);
 
-  // Stone foundation
-  addBox(group, 8.0, 1.15, 7.4, foundationMat, hx, 0.0, -5.7, 'house-foundation');
+  // Stone foundation (flush with the clapboard wall behind the porch deck)
+  addBox(group, 7.9, 1.15, 6.4, foundationMat, hx, 0.0, -6.0, 'house-foundation');
 
   // Main clapboard body
   addBox(group, 7.6, 8.4, 6.2, sidingMat, hx, 4.35, -6.0, 'house-siding');
@@ -347,21 +347,21 @@ function buildColonialHouse({ maps, bumps, windowMaterials, ownedTextures }) {
     addBox(group, 1.18, 0.045, 1.18, roofMat, hx + 2.15, 8.9 + i * 0.72, -6.9, `house-chimney-course-${i + 1}`);
   }
 
-  // Front door + brass knob + small covered stoop frame
-  addBox(group, 1.18, 2.3, 0.16, doorMat, hx + 1.55, 2.25, -2.82, 'house-door');
-  addBox(group, 1.42, 2.55, 0.12, trimMat, hx + 1.55, 2.3, -2.91);
+  // Front door + brass knob seated directly on the porch deck (top y = -0.10)
+  addBox(group, 1.18, 2.3, 0.16, doorMat, hx + 1.55, 1.05, -2.82, 'house-door');
+  addBox(group, 1.42, 2.46, 0.12, trimMat, hx + 1.55, 1.13, -2.91);
   const knob = new THREE.Mesh(
     new THREE.SphereGeometry(0.075, 10, 8),
     new THREE.MeshStandardMaterial({ color: 0xb89352, metalness: 0.78, roughness: 0.3 }),
   );
   knob.name = 'house-door-knob';
-  knob.position.set(hx + 1.12, 2.28, -2.72);
+  knob.position.set(hx + 1.12, 1.08, -2.72);
   group.add(knob);
 
   // Mullioned sash windows (two upper, two lower)
   buildMullionedWindow(group, hx - 1.75, 5.55, -2.8, 1.28, 1.52, windowGlassMat, trimMat, 2, 2);
   buildMullionedWindow(group, hx + 0.15, 5.55, -2.8, 1.28, 1.52, windowGlassMat, trimMat, 2, 2);
-  buildMullionedWindow(group, hx - 1.75, 2.65, -2.8, 1.28, 1.52, windowGlassMat, trimMat, 2, 2);
+  buildMullionedWindow(group, hx - 1.75, 1.9, -2.8, 1.28, 1.52, windowGlassMat, trimMat, 2, 2);
   buildMullionedWindow(group, hx + 3.15, 4.3, -2.8, 1.12, 1.42, windowGlassMat, trimMat, 2, 2);
   // Side gable window (mounted on the +X wall, normal facing outward).
   const sideWindow = buildMullionedWindow(
@@ -526,9 +526,9 @@ function buildColonialHouse({ maps, bumps, windowMaterials, ownedTextures }) {
   if (Array.isArray(windowMaterials)) windowMaterials.push(lanternGlass);
   const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.4, 0.26), lanternGlass);
   lantern.name = 'porch-lantern';
-  lantern.position.set(hx + 1.55, 3.25, -2.68);
+  lantern.position.set(hx + 1.55, 2.65, -2.68);
   group.add(lantern);
-  addBox(group, 0.34, 0.08, 0.34, ironMat, hx + 1.55, 3.5, -2.68);
+  addBox(group, 0.34, 0.08, 0.34, ironMat, hx + 1.55, 2.9, -2.68);
 
   return group;
 }
@@ -970,7 +970,7 @@ function buildGardenProps({ maps, bumps, ownedTextures }) {
   topPot.position.set(-0.56, 0.25, 0.06);
   makeShadowed(topPot);
   pots.add(topPot);
-  pots.position.set(16.4, -0.4, -6.9);
+  pots.position.set(16.4, -0.19, -6.9);
   group.add(pots);
 
   // Mossy garden stepping stones scattered near the path

@@ -34,6 +34,7 @@ import {
   createGhostBlockMesh,
   createPlantBlockMesh,
   createWellGroup,
+  createZombieVisual,
 } from '../src/scene/entities.js';
 import { GameHud } from '../src/ui/hud.js';
 import { mountAlmanacUI } from '../src/ui/almanacModal.js';
@@ -439,12 +440,32 @@ describe('3D backyard diorama, PBR entities, and coordinated atmosphere', () => 
         'porch-terracotta-pot-left',
         'porch-terracotta-pot-right',
         'shed-firewood',
+        'terracotta-pot-stack',
       ]) {
         const object = env.group.getObjectByName(name);
         expect(object, `${name} should exist`).toBeTruthy();
         box.setFromObject(object);
         expect(box.min.y, `${name} should rest on the lawn`).toBeLessThanOrEqual(-0.55);
+        expect(box.min.y, `${name} should not sink beneath the lawn`).toBeGreaterThanOrEqual(-0.72);
       }
+
+      // Front door must sit flush on the porch deck (not floating above it).
+      const porchDeck = env.group.getObjectByName('porch-deck');
+      const houseDoor = env.group.getObjectByName('house-door');
+      const porchBox = new THREE.Box3().setFromObject(porchDeck);
+      const doorBox = new THREE.Box3().setFromObject(houseDoor);
+      expect(Math.abs(doorBox.min.y - porchBox.max.y)).toBeLessThanOrEqual(0.05);
+
+      // Zombie necktie must sit in front of the shirt's -x face so it is visible.
+      const zombie = createZombieVisual('basic');
+      zombie.updateMatrixWorld(true);
+      const zombieShirt = zombie.getObjectByName('zombie-shirt');
+      const zombieTie = zombie.getObjectByName('zombie-tie');
+      expect(zombieShirt).toBeTruthy();
+      expect(zombieTie).toBeTruthy();
+      const shirtBox = new THREE.Box3().setFromObject(zombieShirt);
+      const tieBox = new THREE.Box3().setFromObject(zombieTie);
+      expect(tieBox.min.x).toBeLessThan(shirtBox.min.x);
 
       const firewood = env.group.getObjectByName('shed-firewood');
       const bottomLogs = [];

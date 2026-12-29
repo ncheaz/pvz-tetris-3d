@@ -575,12 +575,14 @@ export function createZombieVisual(type = 'basic') {
   torso.position.set(0, 1.0, 0);
   body.add(torso);
   const shirt = makeBox(0.2, 0.34, 0.3, ZOMBIE_COLORS.shirt);
+  shirt.name = 'zombie-shirt';
   shirt.position.set(-0.23, 1.08, 0);
   body.add(shirt);
-  // Crooked muted burgundy necktie
-  const tie = makeBox(0.07, 0.44, 0.13, ZOMBIE_COLORS.tie, 0.78, 0.02);
-  tie.position.set(-0.25, 1.0, 0.03);
-  tie.rotation.z = 0.14;
+  // Crooked muted burgundy necktie mounted on the front (-x) face of the shirt
+  const tie = makeBox(0.06, 0.42, 0.13, ZOMBIE_COLORS.tie, 0.78, 0.02);
+  tie.name = 'zombie-tie';
+  tie.position.set(-0.365, 1.0, 0.02);
+  tie.rotation.x = 0.16;
   body.add(tie);
 
   // Arms reach forward toward the left (-x)
