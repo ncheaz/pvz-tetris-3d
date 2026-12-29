@@ -19,6 +19,7 @@ import {
   ASSET_MANIFEST,
   TILEABLE_TEXTURE_CONFIG,
   countManifestAssets,
+  createProceduralBumpTexture,
   disposeSceneAssets,
   getManifestEntries,
   getPlantAssetUrl,
@@ -27,7 +28,7 @@ import {
   loadSceneAssets,
 } from '../src/scene/assets.js';
 import { createBackyardEnvironment } from '../src/scene/environment.js';
-import { DayNightCycle } from '../src/scene/dayNightCycle.js';
+import { DayNightCycle, PUMPKIN_POSITIONS } from '../src/scene/dayNightCycle.js';
 import { createLawnScene } from '../src/scene/lawnScene.js';
 import {
   createGhostBlockMesh,
@@ -246,6 +247,57 @@ describe('AAA local asset pack manifest and loader', () => {
 
       expect(() => disposeSceneAssets(result)).not.toThrow();
       expect(() => disposeSceneAssets(partial)).not.toThrow();
+    } finally {
+      Object.defineProperty(window.navigator, 'userAgent', {
+        value: originalAgent,
+        configurable: true,
+      });
+    }
+  });
+
+  it('sets non-black grayscale strokeStyle values when painting stroked procedural bump maps (REV-001)', () => {
+    const originalAgent = window.navigator.userAgent;
+    Object.defineProperty(window.navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36',
+      configurable: true,
+    });
+
+    try {
+      for (const kind of ['weatheredCedar', 'gardenStone', 'lawnTurf']) {
+        const recordedStrokes = [];
+        const fakeCtx = {
+          fillStyle: '#000000',
+          strokeStyle: '#000000',
+          lineWidth: 1,
+          fillRect() {},
+          strokeRect() {},
+          beginPath() {},
+          moveTo() {},
+          lineTo() {},
+          bezierCurveTo() {},
+          ellipse() {},
+          arc() {},
+          fill() {},
+          stroke() {
+            recordedStrokes.push(this.strokeStyle);
+          },
+          createLinearGradient() {
+            return { addColorStop() {} };
+          },
+        };
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeCtx);
+        const tex = createProceduralBumpTexture(kind, { size: 64 });
+        expect(tex).toBeTruthy();
+        expect(recordedStrokes.length, `${kind} should stroke relief lines`).toBeGreaterThan(0);
+        for (const stroke of recordedStrokes) {
+          expect(stroke, `${kind} strokeStyle should use rgba grayscale, not default black`).toMatch(
+            /^rgba\(\d+, \d+, \d+, [\d.]+\)$/,
+          );
+          expect(stroke).not.toBe('#000000');
+        }
+        tex.dispose();
+        vi.restoreAllMocks();
+      }
     } finally {
       Object.defineProperty(window.navigator, 'userAgent', {
         value: originalAgent,
@@ -512,14 +564,17 @@ describe('3D backyard diorama, PBR entities, and coordinated atmosphere', () => 
     expect(stone.material.roughness).toBeCloseTo(0.88, 5);
   });
 
-  it('smoothly grades the horizon tint and ramps window emissive glow through sunset and night', () => {
-    const env = createBackyardEnvironment();
+  it('smoothly grades mapped horizon tint and keeps unmapped fallback sky muted (REV-002)', () => {
+    const horizonTex = new THREE.Texture();
+    const mappedEnv = createBackyardEnvironment({
+      textures: { textures: { suburbanHorizon: horizonTex }, bumpTextures: {} },
+    });
     const scene = new THREE.Scene();
-    scene.add(env.group);
+    scene.add(mappedEnv.group);
     scene.fog = new THREE.Fog(0xc2d5e0, 46, 112);
     const sunLight = new THREE.DirectionalLight(0xfff0d4, 1.55);
     const hemiLight = new THREE.HemisphereLight(0xd4e4ef, 0x455939, 0.72);
-    const horizonMaterial = env.horizonMesh.material;
+    const horizonMaterial = mappedEnv.horizonMesh.material;
     const cycle = new DayNightCycle({
       atmosphereHooks: {
         scene,
@@ -528,36 +583,96 @@ describe('3D backyard diorama, PBR entities, and coordinated atmosphere', () => 
         hemiLight,
         fog: scene.fog,
         horizonMaterial,
-        windowMaterials: env.windowMaterials,
+        windowMaterials: mappedEnv.windowMaterials,
       },
       transitionDuration: 0.05,
     });
 
     try {
+      expect(horizonMaterial.map).toBe(horizonTex);
       expect(horizonMaterial.color.getHex()).toBe(ATMOSPHERE_PHASES.day.horizonTintHex);
-      for (const material of env.windowMaterials) {
+      for (const material of mappedEnv.windowMaterials) {
         expect(material.emissiveIntensity).toBeCloseTo(ATMOSPHERE_PHASES.day.windowGlow, 5);
       }
 
       cycle.update(3, 1000);
       expect(horizonMaterial.color.getHex()).toBe(ATMOSPHERE_PHASES.sunset.horizonTintHex);
-      for (const material of env.windowMaterials) {
+      for (const material of mappedEnv.windowMaterials) {
         expect(material.emissiveIntensity).toBeCloseTo(ATMOSPHERE_PHASES.sunset.windowGlow, 5);
       }
 
       cycle.update(5, 1000);
       expect(horizonMaterial.color.getHex()).toBe(ATMOSPHERE_PHASES.night.horizonTintHex);
-      for (const material of env.windowMaterials) {
+      for (const material of mappedEnv.windowMaterials) {
         expect(material.emissiveIntensity).toBeCloseTo(ATMOSPHERE_PHASES.night.windowGlow, 5);
       }
 
-      const nightGlow = env.windowMaterials[0].emissiveIntensity;
+      const nightGlow = mappedEnv.windowMaterials[0].emissiveIntensity;
       cycle.update(1, 20); // Day -> night transition in progress.
-      const midGlow = env.windowMaterials[0].emissiveIntensity;
+      const midGlow = mappedEnv.windowMaterials[0].emissiveIntensity;
       expect(midGlow).toBeGreaterThan(0.05);
       expect(midGlow).toBeLessThan(nightGlow);
     } finally {
       cycle.dispose();
+      mappedEnv.dispose();
+      horizonTex.dispose();
+    }
+
+    // Unmapped horizon fallback must never wash to solid white on Day.
+    const unmappedEnv = createBackyardEnvironment();
+    const fallbackMaterial = unmappedEnv.horizonMesh.material;
+    const fallbackCycle = new DayNightCycle({
+      atmosphereHooks: {
+        scene: null,
+        horizonMaterial: fallbackMaterial,
+        windowMaterials: unmappedEnv.windowMaterials,
+      },
+      transitionDuration: 0,
+    });
+    try {
+      expect(fallbackMaterial.map).toBeNull();
+      expect(fallbackMaterial.color.getHex()).toBe(0x9ab9cf);
+      const dayLum = relativeLuminance(fallbackMaterial.color);
+      fallbackCycle.update(3, 16);
+      const sunsetLum = relativeLuminance(fallbackMaterial.color);
+      fallbackCycle.update(5, 16);
+      const nightLum = relativeLuminance(fallbackMaterial.color);
+      expect(dayLum).toBeGreaterThan(sunsetLum);
+      expect(sunsetLum).toBeGreaterThan(nightLum);
+    } finally {
+      fallbackCycle.dispose();
+      unmappedEnv.dispose();
+    }
+  });
+
+  it('keeps boxwood hedges clear of jack-o-lantern pumpkins and lawnmowers', () => {
+    const env = createBackyardEnvironment();
+    try {
+      env.group.updateMatrixWorld(true);
+      const hedges = [];
+      env.group.traverse((node) => {
+        if (node.isMesh && node.name.startsWith('boxwood-hedge-')) hedges.push(node);
+      });
+      expect(hedges.length).toBeGreaterThanOrEqual(6);
+
+      const protectedSpots = [
+        ...PUMPKIN_POSITIONS.map((p) => ({ x: p.x, z: p.z, r: 0.7 })),
+        { x: 5.85, z: -4.85, r: 0.6 },
+        { x: 5.85, z: 4.85, r: 0.6 },
+      ];
+      const box = new THREE.Box3();
+      for (const hedge of hedges) {
+        box.setFromObject(hedge);
+        for (const spot of protectedSpots) {
+          const overlapsX = box.min.x - spot.r < spot.x && spot.x < box.max.x + spot.r;
+          const overlapsZ = box.min.z - spot.r < spot.z && spot.z < box.max.z + spot.r;
+          expect(
+            overlapsX && overlapsZ,
+            `${hedge.name} should not collide with prop at (${spot.x}, ${spot.z})`,
+          ).toBe(false);
+        }
+      }
+    } finally {
       env.dispose();
     }
   });

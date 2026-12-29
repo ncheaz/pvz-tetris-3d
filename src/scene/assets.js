@@ -152,7 +152,9 @@ function paintBumpPattern(ctx, kind, size) {
   const random = seededRandom(0xb0a7d1e);
   const put = (shade, alpha = 1) => {
     const v = Math.max(0, Math.min(255, Math.round(shade)));
-    ctx.fillStyle = `rgba(${v}, ${v}, ${v}, ${alpha})`;
+    const color = `rgba(${v}, ${v}, ${v}, ${alpha})`;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
   };
 
   if (kind === 'weatheredCedar') {

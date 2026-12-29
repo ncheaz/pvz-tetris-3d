@@ -11,6 +11,7 @@ import {
 
 const DEFAULT_TRANSITION_SECONDS = 0.85;
 const FIREFLY_COUNT = 28;
+const HORIZON_FALLBACK_HEX = 0x9ab9cf;
 const PUMPKIN_POSITIONS = Object.freeze([
   Object.freeze({ x: -5.8, z: 1.4 }),
   Object.freeze({ x: 5.6, z: 2.6 }),
@@ -293,9 +294,15 @@ export class DayNightCycle {
     }
 
     // Curved panoramic horizon tint (null-safe in headless/fallback mode).
+    // When no panoramic texture map is attached yet (loading/fallback), tint
+    // the muted sky fallback base color instead of washing the dome to white.
     const horizonMaterial = hooks.horizonMaterial;
     if (horizonMaterial && horizonMaterial.color && horizonMaterial.color.isColor) {
-      horizonMaterial.color.copy(sample.horizonTint);
+      if (horizonMaterial.map) {
+        horizonMaterial.color.copy(sample.horizonTint);
+      } else {
+        horizonMaterial.color.setHex(HORIZON_FALLBACK_HEX).multiply(sample.horizonTint);
+      }
     }
 
     // Warm house & garden-shed window/lantern glow ramps up at Sunset/Night.

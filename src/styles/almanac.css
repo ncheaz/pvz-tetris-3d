@@ -10,15 +10,15 @@
 .atmosphere-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: 10px;
+  gap: 0.22rem;
+  padding: 0.3rem 0.48rem;
+  border-radius: 9px;
   border: 2px solid rgba(184, 147, 82, 0.65);
   background: linear-gradient(180deg, #b9c7c6 0%, #8fa3a3 100%);
   color: #2a3330;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 900;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   white-space: nowrap;
   box-shadow: 0 3px 0 rgba(31, 63, 89, 0.55);
   transition: background 0.4s ease, color 0.4s ease, box-shadow 0.4s ease;
