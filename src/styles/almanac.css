@@ -13,9 +13,9 @@
   gap: 0.25rem;
   padding: 0.4rem 0.6rem;
   border-radius: 10px;
-  border: 2px solid rgba(211, 155, 98, 0.65);
-  background: linear-gradient(180deg, #9bd8ff 0%, #62b5ec 100%);
-  color: #17324a;
+  border: 2px solid rgba(184, 147, 82, 0.65);
+  background: linear-gradient(180deg, #b9c7c6 0%, #8fa3a3 100%);
+  color: #2a3330;
   font-size: 0.72rem;
   font-weight: 900;
   letter-spacing: 0.08em;
@@ -25,14 +25,14 @@
 }
 
 .atmosphere-badge[data-phase='sunset'] {
-  background: linear-gradient(180deg, #ffd08a 0%, #f28a4b 100%);
-  color: #4a2107;
+  background: linear-gradient(180deg, #d8b28c 0%, #b57a5a 100%);
+  color: #3a2314;
   box-shadow: 0 3px 0 rgba(130, 56, 15, 0.6);
 }
 
 .atmosphere-badge[data-phase='night'] {
-  background: linear-gradient(180deg, #3a4f85 0%, #1a2748 100%);
-  color: #e7edff;
+  background: linear-gradient(180deg, #3d4a62 0%, #232e42 100%);
+  color: #e4e8ee;
   border-color: rgba(155, 184, 255, 0.55);
   box-shadow: 0 0 14px rgba(120, 150, 255, 0.35), 0 3px 0 #0d1528;
 }
@@ -50,7 +50,7 @@
   justify-content: center;
   padding: 1rem;
   pointer-events: auto;
-  background: radial-gradient(circle at 50% 30%, rgba(35, 61, 25, 0.55) 0%, rgba(13, 20, 10, 0.84) 78%);
+  background: radial-gradient(circle at 50% 30%, rgba(38, 46, 30, 0.58) 0%, rgba(16, 18, 13, 0.85) 78%);
   backdrop-filter: blur(3px);
 }
 
@@ -64,16 +64,16 @@
   display: flex;
   flex-direction: column;
   border-radius: 20px;
-  border: 5px solid var(--wood-mid, #6b4020);
+  border: 5px solid var(--walnut, #322217);
   background:
     repeating-linear-gradient(
       0deg,
-      rgba(107, 64, 32, 0.035) 0,
-      rgba(107, 64, 32, 0.035) 2px,
+      rgba(78, 54, 36, 0.04) 0,
+      rgba(78, 54, 36, 0.04) 2px,
       transparent 2px,
       transparent 6px
     ),
-    linear-gradient(180deg, #fdf3d6 0%, #eed9a6 100%);
+    linear-gradient(180deg, #efe5cc 0%, #dcd0b2 100%);
   color: var(--text-dark, #2b1a0c);
   box-shadow:
     inset 0 0 0 4px rgba(255, 255, 255, 0.35),
@@ -87,8 +87,8 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.9rem 1.1rem 0.75rem;
-  background: linear-gradient(180deg, rgba(107, 64, 32, 0.16) 0%, rgba(107, 64, 32, 0.04) 100%);
-  border-bottom: 3px solid rgba(107, 64, 32, 0.35);
+  background: linear-gradient(180deg, rgba(78, 54, 36, 0.16) 0%, rgba(78, 54, 36, 0.04) 100%);
+  border-bottom: 3px solid rgba(78, 54, 36, 0.35);
 }
 
 .almanac-kicker {
@@ -96,7 +96,7 @@
   font-size: 0.62rem;
   font-weight: 900;
   letter-spacing: 0.12em;
-  color: #7d5a2a;
+  color: #6b4f2a;
   margin-bottom: 0.15rem;
 }
 
@@ -104,7 +104,7 @@
   font-size: clamp(1.15rem, 2.6vw, 1.65rem);
   font-weight: 900;
   letter-spacing: 0.06em;
-  color: #2e6b1c;
+  color: #3b5f35;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
@@ -113,12 +113,12 @@
   height: 38px;
   flex: 0 0 auto;
   border-radius: 10px;
-  border: 2px solid #7d5a2a;
-  background: linear-gradient(180deg, #c99a5b 0%, #8f5f2c 100%);
-  color: #fff8e7;
+  border: 2px solid #6b4f2a;
+  background: linear-gradient(180deg, #7d5c3d 0%, #4e3624 100%);
+  color: #f4ead4;
   font-size: 1rem;
   font-weight: 900;
-  box-shadow: 0 3px 0 #4a2e19;
+  box-shadow: 0 3px 0 #2b1c13;
   transition: transform 0.1s ease;
 }
 
@@ -128,7 +128,7 @@
 
 .almanac-close-btn:active {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 #4a2e19;
+  box-shadow: 0 1px 0 #2b1c13;
 }
 
 .almanac-tabs {
@@ -136,16 +136,16 @@
   gap: 0.45rem;
   flex-wrap: wrap;
   padding: 0.65rem 1.1rem 0.55rem;
-  border-bottom: 2px solid rgba(107, 64, 32, 0.25);
-  background: rgba(255, 255, 255, 0.22);
+  border-bottom: 2px solid rgba(78, 54, 36, 0.25);
+  background: rgba(239, 229, 204, 0.25);
 }
 
 .almanac-tab {
   padding: 0.45rem 0.85rem;
   border-radius: 10px 10px 6px 6px;
-  border: 2px solid #a07843;
-  background: linear-gradient(180deg, #e8d3a4 0%, #d2b477 100%);
-  color: #4a2e19;
+  border: 2px solid #8d6d3d;
+  background: linear-gradient(180deg, #e4d8bb 0%, #cfbf9b 100%);
+  color: #3a2a1b;
   font-size: 0.78rem;
   font-weight: 900;
   letter-spacing: 0.03em;
@@ -157,10 +157,10 @@
 }
 
 .almanac-tab.active {
-  background: linear-gradient(180deg, #9ce45c 0%, #4ea32b 100%);
-  border-color: #2c6316;
-  color: #fff;
-  box-shadow: 0 3px 0 #2c6316;
+  background: linear-gradient(180deg, #6f9464 0%, #4c7a45 100%);
+  border-color: #33572f;
+  color: #f4ead4;
+  box-shadow: 0 3px 0 #274021;
 }
 
 .almanac-body {
@@ -182,9 +182,9 @@
 .almanac-card {
   padding: 0.7rem 0.75rem;
   border-radius: 14px;
-  border: 2px solid rgba(107, 64, 32, 0.32);
-  background: linear-gradient(180deg, rgba(255, 252, 240, 0.92) 0%, rgba(241, 224, 184, 0.92) 100%);
-  box-shadow: 0 3px 0 rgba(107, 64, 32, 0.22);
+  border: 2px solid rgba(78, 54, 36, 0.32);
+  background: linear-gradient(180deg, rgba(244, 237, 220, 0.94) 0%, rgba(226, 214, 186, 0.94) 100%);
+  box-shadow: 0 3px 0 rgba(78, 54, 36, 0.22);
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -201,7 +201,7 @@
   height: 34px;
   flex: 0 0 auto;
   border-radius: 9px;
-  border: 3px solid #6b4020;
+  border: 3px solid #4e3624;
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 2px 0 rgba(0, 0, 0, 0.18);
 }
 
@@ -209,7 +209,7 @@
   display: grid;
   place-items: center;
   font-size: 1.15rem;
-  background: linear-gradient(180deg, #a9c49e 0%, #6f8f6b 100%);
+  background: linear-gradient(180deg, #a3b198 0%, #70806a 100%);
 }
 
 .almanac-card-kicker {
@@ -217,20 +217,20 @@
   font-size: 0.58rem;
   font-weight: 900;
   letter-spacing: 0.13em;
-  color: #8a6a3a;
+  color: #73552a;
 }
 
 .almanac-card-title {
   font-size: 0.98rem;
   font-weight: 900;
-  color: #2e6b1c;
+  color: #3b5f35;
   line-height: 1.1;
 }
 
 .almanac-card-ability {
   font-size: 0.76rem;
   line-height: 1.35;
-  color: #3f2c17;
+  color: #3a2a1b;
 }
 
 .almanac-card-quip {
@@ -239,7 +239,7 @@
   font-style: italic;
   color: #6a4a1f;
   padding-top: 0.35rem;
-  border-top: 1px dashed rgba(107, 64, 32, 0.3);
+  border-top: 1px dashed rgba(78, 54, 36, 0.3);
 }
 
 .almanac-zombie-stats {
@@ -247,14 +247,14 @@
   gap: 0.5rem;
   flex-wrap: wrap;
   font-size: 0.72rem;
-  color: #3f2c17;
+  color: #3a2a1b;
 }
 
 .almanac-zombie-stats span {
   padding: 0.18rem 0.45rem;
   border-radius: 999px;
-  background: rgba(107, 64, 32, 0.12);
-  border: 1px solid rgba(107, 64, 32, 0.25);
+  background: rgba(78, 54, 36, 0.12);
+  border: 1px solid rgba(78, 54, 36, 0.25);
 }
 
 .almanac-boards {
@@ -266,14 +266,14 @@
 .almanac-board {
   padding: 0.65rem 0.7rem;
   border-radius: 14px;
-  border: 2px solid rgba(107, 64, 32, 0.32);
-  background: rgba(255, 252, 240, 0.88);
+  border: 2px solid rgba(78, 54, 36, 0.32);
+  background: rgba(244, 237, 220, 0.88);
 }
 
 .almanac-board h3 {
   font-size: 0.86rem;
   font-weight: 900;
-  color: #2e6b1c;
+  color: #3b5f35;
   margin-bottom: 0.4rem;
 }
 
@@ -288,30 +288,30 @@
   font-size: 0.6rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #7d5a2a;
+  color: #6b4f2a;
   padding: 0.2rem 0.3rem;
-  border-bottom: 1px solid rgba(107, 64, 32, 0.25);
+  border-bottom: 1px solid rgba(78, 54, 36, 0.25);
 }
 
 .almanac-table td {
   padding: 0.22rem 0.3rem;
-  border-bottom: 1px dashed rgba(107, 64, 32, 0.16);
+  border-bottom: 1px dashed rgba(78, 54, 36, 0.16);
 }
 
 .almanac-table .almanac-rank {
   font-weight: 900;
-  color: #8a6a3a;
+  color: #73552a;
 }
 
 .almanac-table .almanac-score {
   font-weight: 900;
-  color: #2e6b1c;
+  color: #3b5f35;
 }
 
 .almanac-empty-row td {
   text-align: center;
   font-style: italic;
-  color: #7d5a2a;
+  color: #6b4f2a;
   padding: 0.55rem 0.3rem;
 }
 
@@ -326,13 +326,13 @@
   gap: 0.5rem;
   font-size: 0.9rem;
   font-weight: 900;
-  color: #2e6b1c;
+  color: #3b5f35;
   margin-bottom: 0.5rem;
 }
 
 .almanac-achievements-title span {
   font-size: 0.72rem;
-  color: #7d5a2a;
+  color: #6b4f2a;
 }
 
 .almanac-achievement-grid {
@@ -347,14 +347,14 @@
   gap: 0.55rem;
   padding: 0.55rem 0.6rem;
   border-radius: 12px;
-  border: 2px solid rgba(107, 64, 32, 0.28);
-  background: rgba(255, 252, 240, 0.72);
+  border: 2px solid rgba(78, 54, 36, 0.28);
+  background: rgba(244, 237, 220, 0.72);
 }
 
 .almanac-achievement-card.unlocked {
-  border-color: #4ea32b;
-  background: linear-gradient(180deg, #f5ffd9 0%, #dff0b5 100%);
-  box-shadow: 0 3px 0 rgba(44, 99, 22, 0.45);
+  border-color: #4c7a45;
+  background: linear-gradient(180deg, #e7ecd8 0%, #d3ddc1 100%);
+  box-shadow: 0 3px 0 rgba(51, 87, 47, 0.42);
 }
 
 .almanac-achievement-card.locked {
@@ -377,7 +377,7 @@
 .achievement-copy strong {
   font-size: 0.78rem;
   font-weight: 900;
-  color: #2e6b1c;
+  color: #3b5f35;
 }
 
 .achievement-copy span {
@@ -392,11 +392,11 @@
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #7d5a2a;
+  color: #6b4f2a;
 }
 
 .almanac-achievement-card.unlocked .achievement-copy em {
-  color: #2c6316;
+  color: #33572f;
 }
 
 @media (max-width: 720px) {
@@ -425,4 +425,20 @@
     padding: 0.32rem 0.5rem;
     font-size: 0.7rem;
   }
+}
+
+
+.almanac-card-art {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border-radius: 11px;
+  border: 3px solid #4e3624;
+  background: #dcd0b2;
+  box-shadow: inset 0 2px 0 rgba(255, 245, 220, 0.35), 0 3px 6px rgba(30, 20, 12, 0.25);
+}
+
+.almanac-zombie-card .almanac-card-art {
+  border-color: #5a4a3a;
 }

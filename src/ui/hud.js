@@ -29,6 +29,19 @@ const POWER_UP_ICONS = Object.freeze({
   jalapeno: '🌶',
 });
 
+const POWER_UP_IMAGES = Object.freeze({
+  cherryBomb: '/assets/plants/cherrybomb.jpg',
+  iceShroom: '/assets/plants/ice-shroom.jpg',
+  jalapeno: '/assets/plants/jalapeno.jpg',
+});
+
+const START_CREST_IMAGES = Object.freeze([
+  '/assets/plants/peashooter.jpg',
+  '/assets/plants/sunflower.jpg',
+  '/assets/plants/wallnut.jpg',
+  '/assets/plants/cherrybomb.jpg',
+]);
+
 const POWER_UP_TESTIDS = Object.freeze({
   cherryBomb: 'powerup-cherry',
   iceShroom: 'powerup-ice',
@@ -68,12 +81,22 @@ function formatTime(ms) {
 function buildPlantLegend() {
   return PIECE_TYPES.map((type) => {
     const plant = PLANTS[type];
+    const thumbUrl = `/assets/plants/${plant.plantId}.jpg`;
     return `<li class="legend-item" title="${escapeHtml(plant.trait)}">
-      <span class="legend-swatch" style="background:${plant.color};border-color:${plant.accent}"></span>
+      <img class="plant-guide-thumb" src="${escapeHtml(thumbUrl)}" alt="" aria-hidden="true" loading="eager" style="border-color:${plant.accent}" />
       <span class="legend-key">${type}</span>
       <span class="legend-name">${escapeHtml(plant.name)}</span>
     </li>`;
   }).join('');
+}
+
+function buildStartCrest() {
+  return `<div class="start-crest" aria-hidden="true">
+    ${START_CREST_IMAGES.map(
+      (src) =>
+        `<span class="crest-medallion"><img src="${escapeHtml(src)}" alt="" loading="eager" /></span>`,
+    ).join('')}
+  </div>`;
 }
 
 function buildModeButtons() {
@@ -98,6 +121,7 @@ function buildPowerUpButtons() {
   return Object.entries(POWER_UPS)
     .map(([id, def]) => {
       const icon = POWER_UP_ICONS[id] || '✨';
+      const artUrl = POWER_UP_IMAGES[id];
       return `<button
         class="seed-packet packet-${id}"
         data-testid="${POWER_UP_TESTIDS[id]}"
@@ -107,7 +131,11 @@ function buildPowerUpButtons() {
         title="${escapeHtml(def.name)} (${def.cost} Sun) — key ${def.key}"
       >
         <span class="packet-key">${def.key}</span>
-        <span class="packet-icon">${icon}</span>
+        ${
+          artUrl
+            ? `<img class="seed-packet-art" src="${escapeHtml(artUrl)}" alt="" aria-hidden="true" loading="eager" />`
+            : `<span class="packet-icon">${icon}</span>`
+        }
         <span class="packet-text">
           <span class="packet-name">${escapeHtml(def.name)}</span>
           <span class="packet-cost">☀ ${def.cost}</span>
@@ -123,6 +151,7 @@ function buildMarkup() {
       <div class="start-card">
         <div class="start-kicker">🌻 PLANTS vs. ZOMBIES × TETRIS 🌻</div>
         <h1 class="game-title">LAWNFALL</h1>
+        ${buildStartCrest()}
         <p class="game-subtitle">Plants vs. Zombies 3D Tetris</p>
         <p class="game-tagline">Stack the plant packets, clear lines to fire lawn volleys, and blast the zombie horde before it reaches your porch.</p>
         <div class="mode-picker" role="group" aria-label="Game mode">

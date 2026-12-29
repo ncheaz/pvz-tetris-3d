@@ -37,7 +37,7 @@ function buildPlantCards() {
     (plant) => `
       <article class="almanac-card almanac-plant-card" data-plant-type="${escapeHtml(plant.type)}" data-testid="almanac-plant-${escapeHtml(plant.type)}">
         <div class="almanac-card-head">
-          <span class="almanac-swatch" style="background:${escapeHtml(plant.color)};border-color:${escapeHtml(plant.accent || plant.color)}"></span>
+          <img class="almanac-card-art" src="${escapeHtml(plant.assetUrl)}" alt="${escapeHtml(plant.name)}" loading="eager" />
           <div>
             <span class="almanac-card-kicker">PIECE ${escapeHtml(plant.type)}</span>
             <h3 class="almanac-card-title">${escapeHtml(plant.name)}</h3>
@@ -54,7 +54,7 @@ function buildZombieCards() {
     (zombie) => `
       <article class="almanac-card almanac-zombie-card" data-zombie-id="${escapeHtml(zombie.id)}" data-testid="almanac-zombie-${escapeHtml(zombie.id)}">
         <div class="almanac-card-head">
-          <span class="almanac-swatch zombie-swatch">🧟</span>
+          <img class="almanac-card-art almanac-zombie-art" src="${escapeHtml(zombie.assetUrl)}" alt="${escapeHtml(zombie.name)}" loading="eager" />
           <div>
             <span class="almanac-card-kicker">ZOMBIE</span>
             <h3 class="almanac-card-title">${escapeHtml(zombie.name)}</h3>
