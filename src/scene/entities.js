@@ -2,6 +2,7 @@
 // zombies, Peashooter defenders, lawnmowers, projectiles, and backyard props.
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
   COLS,
   VISIBLE_ROWS,
@@ -49,52 +50,132 @@ export function zombieXToWorldX(engineX) {
 }
 
 const ZOMBIE_COLORS = Object.freeze({
-  skin: 0x9dbb86,
-  skinDark: 0x7c9a68,
-  coat: 0x6b5b4d,
-  coatDark: 0x4d4036,
-  pants: 0x455a64,
-  boot: 0x2f2a24,
-  cone: 0xf57c00,
-  coneStripe: 0xfff3e0,
-  bucket: 0xb0bec5,
-  flag: 0xe53935,
-  pole: 0x8d6e63,
-  chilled: 0x29b6f6,
+  skin: 0x7e8f71,
+  skinDark: 0x66765c,
+  coat: 0x54483e,
+  coatDark: 0x3e352d,
+  shirt: 0xd9d0bf,
+  tie: 0x7c2d2a,
+  pants: 0x3d4a50,
+  boot: 0x26221e,
+  cone: 0xb86228,
+  coneStripe: 0xe8dcc6,
+  bucket: 0x8c979e,
+  bucketRim: 0x768289,
+  flag: 0xa43b36,
+  pole: 0x6f5b4d,
+  chilled: 0x4f93b8,
+  hpGreen: 0x7fae5a,
+  hpYellow: 0xc9a94a,
+  hpRed: 0xa43b36,
 });
 
-function roundedBox(size, radiusSegments = 2) {
-  // BoxGeometry is used for broad Three.js compatibility; an inset face and
-  // edge outline provide the beveled, readable look.
-  void radiusSegments;
-  return new THREE.BoxGeometry(size, size, size);
+function roundedBox(size, radiusSegments = 3, radius = 0.09) {
+  return new RoundedBoxGeometry(size, size, size, radiusSegments, radius);
 }
 
 let sharedTextures = null;
+const materialBindings = [];
 
 /** Lazily generate shared textures once per scene module lifetime. */
 export function ensureSharedTextures() {
   if (sharedTextures) return sharedTextures;
-  // Lazy require to avoid circular module init issues.
-  const cache = {};
-  sharedTextures = cache;
-  return cache;
+  sharedTextures = {};
+  return sharedTextures;
 }
 
-export function registerSharedTextures({ plantTextures = {}, grassTexture = null, woodTexture = null } = {}) {
+export function registerSharedTextures({
+  plantTextures = {},
+  grassTexture = null,
+  woodTexture = null,
+  assets = null,
+  bumpTextures = null,
+} = {}) {
   if (!sharedTextures) sharedTextures = {};
   sharedTextures.plantTextures = plantTextures;
   sharedTextures.grassTexture = grassTexture;
   sharedTextures.woodTexture = woodTexture;
+  sharedTextures.assets = assets || null;
+  sharedTextures.bumpTextures = bumpTextures || (assets && assets.bumpTextures) || {};
   return sharedTextures;
 }
 
+function getLoadedTexture(key) {
+  if (!key || !sharedTextures || !sharedTextures.assets) return null;
+  const textures = sharedTextures.assets.textures;
+  return textures && textures[key] ? textures[key] : null;
+}
+
+function getBumpTexture(key) {
+  if (!key || !sharedTextures) return null;
+  const bumps = sharedTextures.bumpTextures || {};
+  return bumps[key] || null;
+}
+
 function getPlantTexture(type) {
-  return sharedTextures && sharedTextures.plantTextures ? sharedTextures.plantTextures[type] : null;
+  const plant = PLANTS[type];
+  const loaded = plant ? getLoadedTexture(plant.plantId) : null;
+  if (loaded) return loaded;
+  return sharedTextures && sharedTextures.plantTextures ? sharedTextures.plantTextures[type] || null : null;
 }
 
 function getWoodTexture() {
+  const loaded = getLoadedTexture('weatheredCedar');
+  if (loaded) return loaded;
   return sharedTextures ? sharedTextures.woodTexture : null;
+}
+
+function getAssetTexture(key, fallback = null) {
+  return getLoadedTexture(key) || fallback;
+}
+
+function applyMaterialBinding(binding) {
+  const {
+    material,
+    mapKey,
+    bumpKey,
+    fallbackColor,
+    mappedColor,
+    fallbackMap,
+    bumpScale,
+  } = binding;
+  if (!material) return;
+  const map = getAssetTexture(mapKey, fallbackMap || null);
+  const bump = bumpKey ? getBumpTexture(bumpKey) : null;
+  material.map = map || null;
+  material.bumpMap = bump || null;
+  material.bumpScale = bump ? bumpScale : 0;
+  material.color.setHex(map ? mappedColor : fallbackColor);
+  material.needsUpdate = true;
+}
+
+function bindTextureMaterial(material, options) {
+  const binding = { ...options, material };
+  materialBindings.push(binding);
+  applyMaterialBinding(binding);
+  return material;
+}
+
+function updatePlantMaterial(type, materials) {
+  if (!materials || !materials.mainMat) return;
+  const plant = PLANTS[type] || PLANTS.I;
+  const texture = getPlantTexture(type);
+  const bump = getBumpTexture('plantTile');
+  const mat = materials.mainMat;
+  mat.map = texture || null;
+  mat.bumpMap = bump || null;
+  mat.bumpScale = bump ? 0.035 : 0;
+  if (texture) mat.color.setHex(0xffffff);
+  else mat.color.set(plant.color);
+  mat.needsUpdate = true;
+}
+
+/** Re-bind loaded local assets into shared materials after async texture decode. */
+export function refreshSharedTextures() {
+  for (const binding of materialBindings) applyMaterialBinding(binding);
+  for (const [type, materials] of blockMaterialCache.entries()) {
+    updatePlantMaterial(type, materials);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -105,10 +186,10 @@ const blockGeometryCache = new Map();
 const blockMaterialCache = new Map();
 const ghostMaterialCache = new Map();
 
-function getBlockGeometry(size) {
-  const key = size.toFixed(2);
+function getBlockGeometry(size = 0.94, segments = 3, radius = 0.09) {
+  const key = `${size.toFixed(2)}:${segments}:${radius.toFixed(2)}`;
   if (!blockGeometryCache.has(key)) {
-    blockGeometryCache.set(key, roundedBox(size));
+    blockGeometryCache.set(key, new RoundedBoxGeometry(size, size, size, segments, radius));
   }
   return blockGeometryCache.get(key);
 }
@@ -117,100 +198,66 @@ function getPlantMaterials(type) {
   if (blockMaterialCache.has(type)) return blockMaterialCache.get(type);
   const plant = PLANTS[type] || PLANTS.I;
   const texture = getPlantTexture(type);
+  const bump = getBumpTexture('plantTile');
   const baseColor = new THREE.Color(plant.color);
   const accent = new THREE.Color(plant.accent);
-  const mainMat = new THREE.MeshStandardMaterial({
+  const mainMat = new THREE.MeshPhysicalMaterial({
     color: texture ? 0xffffff : baseColor,
     map: texture || null,
-    roughness: 0.48,
-    metalness: 0.08,
+    bumpMap: bump || null,
+    bumpScale: bump ? 0.035 : 0,
+    roughness: 0.42,
+    metalness: 0.06,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.35,
     emissive: accent,
-    emissiveIntensity: 0.18,
+    emissiveIntensity: 0.06,
   });
-  const faceMat = new THREE.MeshStandardMaterial({
-    color: texture ? 0xffffff : baseColor,
-    map: texture || null,
-    roughness: 0.25,
-    metalness: 0.12,
-    emissive: baseColor,
-    emissiveIntensity: 0.22,
-    transparent: true,
-    opacity: 0.62,
-  });
-  const outlineMat = new THREE.LineBasicMaterial({
-    color: baseColor.clone().lerp(new THREE.Color(0xffffff), 0.35),
-    transparent: true,
-    opacity: 0.85,
-  });
-  const glintMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.16,
-    depthWrite: false,
-  });
+  mainMat.name = `plant-block-material-${type}`;
   const materials = {
     mainMat,
-    faceMat,
-    outlineMat,
-    glintMat,
     plant,
-    faceGeometry: new THREE.PlaneGeometry(0.68, 0.68),
-    glintGeometry: new THREE.PlaneGeometry(0.58, 0.16),
-    edgeGeometry: new THREE.EdgesGeometry(getBlockGeometry(0.94)),
   };
   blockMaterialCache.set(type, materials);
   return materials;
 }
 
-/** Build a 3D textured plant block (beveled box + inner glossy face + outline). */
+/** Build a sculpted chamfered 3D plant block mapped with its local PvZ tile. */
 export function createPlantBlockMesh(type) {
-  const { mainMat, faceMat, outlineMat, glintMat, plant, faceGeometry, glintGeometry, edgeGeometry } =
-    getPlantMaterials(type);
+  const { mainMat, plant } = getPlantMaterials(type);
   const group = new THREE.Group();
   group.name = `plant-block-${type}`;
   group.userData = { type, plantId: plant.plantId, isPlantBlock: true };
 
-  const body = new THREE.Mesh(getBlockGeometry(0.92), mainMat);
+  const body = new THREE.Mesh(getBlockGeometry(0.94, 3, 0.09), mainMat);
+  body.name = `plant-block-body-${type}`;
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
 
-  const face = new THREE.Mesh(faceGeometry, faceMat);
-  face.position.z = 0.466;
-  group.add(face);
-
-  // Top specular glint for a chunky beveled read.
-  const glint = new THREE.Mesh(glintGeometry, glintMat);
-  glint.position.set(-0.05, 0.3, 0.47);
-  glint.rotation.z = -0.22;
-  group.add(glint);
-
-  const edges = new THREE.LineSegments(edgeGeometry, outlineMat);
-  group.add(edges);
-
   return group;
 }
 
-/** Build a single translucent glowing ghost block for landing projection. */
+/** Build a single translucent sculpted ghost block for landing projection. */
 export function createGhostBlockMesh(type) {
   const plant = PLANTS[type] || PLANTS.I;
   let mats = ghostMaterialCache.get(type);
   if (!mats) {
     const color = new THREE.Color(plant.color);
-    const geometry = getBlockGeometry(0.88);
+    const geometry = getBlockGeometry(0.9, 2, 0.08);
     mats = {
       geometry,
       edgeGeometry: new THREE.EdgesGeometry(geometry),
       fill: new THREE.MeshBasicMaterial({
         color,
         transparent: true,
-        opacity: 0.16,
+        opacity: 0.12,
         depthWrite: false,
       }),
       line: new THREE.LineBasicMaterial({
-        color: color.clone().lerp(new THREE.Color(0xffffff), 0.5),
+        color: color.clone().lerp(new THREE.Color(0xdfe6e0), 0.45),
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.55,
       }),
     };
     ghostMaterialCache.set(type, mats);
@@ -218,6 +265,7 @@ export function createGhostBlockMesh(type) {
   const group = new THREE.Group();
   group.userData = { type, isGhostBlock: true };
   const fill = new THREE.Mesh(mats.geometry, mats.fill);
+  fill.name = `ghost-block-body-${type}`;
   group.add(fill);
   const edges = new THREE.LineSegments(mats.edgeGeometry, mats.line);
   group.add(edges);
@@ -228,77 +276,184 @@ export function createGhostBlockMesh(type) {
 // Garden-Planter Tetris Well
 // ---------------------------------------------------------------------------
 
-/** Build the recessed 10x20 garden-planter well centered at x = 0. */
+function buildIvyVine(side) {
+  const vine = new THREE.Group();
+  vine.name = side < 0 ? 'ivy-vine-left' : 'ivy-vine-right';
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x3f5a37, roughness: 0.9 });
+  const leafMats = [
+    new THREE.MeshStandardMaterial({ color: 0x4f6b45, roughness: 0.86 }),
+    new THREE.MeshStandardMaterial({ color: 0x435d3b, roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: 0x5c7750, roughness: 0.84 }),
+  ];
+  const leafGeo = new THREE.SphereGeometry(0.17, 7, 5);
+  const outerX = side * 5.82;
+  const stemPoints = [];
+  for (let i = 0; i <= 10; i += 1) {
+    const t = i / 10;
+    stemPoints.push(
+      new THREE.Vector3(
+        outerX + side * Math.sin(t * 4.2) * 0.16,
+        20.6 - t * 12.8,
+        0.55 + Math.sin(t * 5.1 + side) * 0.12,
+      ),
+    );
+  }
+  const curve = new THREE.CatmullRomCurve3(stemPoints);
+  const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.055, 5, false), stemMat);
+  stem.name = `${vine.name}-stem`;
+  stem.castShadow = true;
+  vine.add(stem);
+
+  for (let i = 0; i < 26; i += 1) {
+    const t = (i + 0.5) / 26;
+    const point = curve.getPoint(t);
+    const leaf = new THREE.Mesh(leafGeo, leafMats[i % leafMats.length]);
+    const angle = i * 2.37 + (side < 0 ? 0.4 : 1.7);
+    leaf.position.set(
+      point.x + Math.cos(angle) * 0.2,
+      point.y + Math.sin(angle * 1.4) * 0.16,
+      point.z + Math.sin(angle) * 0.16,
+    );
+    leaf.scale.set(1.05, 0.88, 0.42);
+    leaf.rotation.set(angle * 0.5, angle, side * 0.35);
+    leaf.castShadow = true;
+    vine.add(leaf);
+  }
+  return vine;
+}
+
+/** Build the ornate mossy-stone & weathered-cedar garden-planter Tetris well. */
 export function createWellGroup() {
   const group = new THREE.Group();
   group.name = 'garden-planter-well';
 
-  const woodMap = getWoodTexture();
-  const woodMat = new THREE.MeshStandardMaterial({
-    color: woodMap ? 0xffffff : 0x8b5a2b,
-    map: woodMap || null,
-    roughness: 0.78,
-    metalness: 0.04,
+  const fallbackWood = sharedTextures ? sharedTextures.woodTexture : null;
+  const woodMat = bindTextureMaterial(
+    new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0.04 }),
+    {
+      mapKey: 'weatheredCedar',
+      bumpKey: 'weatheredCedar',
+      fallbackColor: 0x8a6a4e,
+      mappedColor: 0xd9c4a6,
+      fallbackMap: fallbackWood,
+      bumpScale: 0.04,
+    },
+  );
+  woodMat.name = 'planter-cedar-material';
+  const darkWoodMat = bindTextureMaterial(
+    new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.02 }),
+    {
+      mapKey: 'weatheredCedar',
+      bumpKey: 'weatheredCedar',
+      fallbackColor: 0x5b3a1e,
+      mappedColor: 0xa88f72,
+      fallbackMap: fallbackWood,
+      bumpScale: 0.045,
+    },
+  );
+  darkWoodMat.name = 'planter-dark-cedar-material';
+  const soilMat = bindTextureMaterial(
+    new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 }),
+    {
+      mapKey: 'pottingSoil',
+      bumpKey: 'pottingSoil',
+      fallbackColor: 0x3d2c20,
+      mappedColor: 0x6b5c4f,
+      bumpScale: 0.05,
+    },
+  );
+  soilMat.name = 'planter-potting-soil-material';
+  const stoneMat = bindTextureMaterial(
+    new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.02 }),
+    {
+      mapKey: 'gardenStone',
+      bumpKey: 'gardenStone',
+      fallbackColor: 0x8f887a,
+      mappedColor: 0xd9d2c3,
+      bumpScale: 0.05,
+    },
+  );
+  stoneMat.name = 'planter-limestone-material';
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: 0x2b3036,
+    metalness: 0.72,
+    roughness: 0.38,
   });
-  const darkWoodMat = new THREE.MeshStandardMaterial({
-    color: 0x5b3a1e,
-    roughness: 0.85,
-    metalness: 0.02,
-  });
-  const soilMat = new THREE.MeshStandardMaterial({
-    color: 0x3d2a1c,
-    roughness: 0.95,
-    metalness: 0,
-  });
-  const backMat = new THREE.MeshStandardMaterial({
-    color: 0x263238,
-    roughness: 0.9,
-    metalness: 0.02,
-  });
+  ironMat.name = 'planter-wrought-iron-material';
 
-  // Soil-toned dark playfield backplate
-  const backplate = new THREE.Mesh(new THREE.BoxGeometry(10, 20.4, 0.35), backMat);
+  // Mossy limestone base plinth anchoring the planter onto the lawn
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.62, 2.3), stoneMat);
+  plinth.name = 'planter-stone-plinth';
+  plinth.position.set(0, -0.72, -0.05);
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  group.add(plinth);
+
+  // Deep damp potting-soil backplate
+  const backplate = new THREE.Mesh(new THREE.BoxGeometry(10, 20.4, 0.35), soilMat);
+  backplate.name = 'planter-soil-backplate';
   backplate.position.set(0, WELL_LAYOUT.centerY, -0.55);
   backplate.receiveShadow = true;
   group.add(backplate);
 
-  // Deep soil bed strip just behind the grid, giving a planter feel
+  // Subtle darker soil bed just behind the grid, giving depth
   const soilBed = new THREE.Mesh(new THREE.BoxGeometry(9.8, 20.1, 0.12), soilMat);
+  soilBed.name = 'planter-soil-bed';
   soilBed.position.set(0, WELL_LAYOUT.centerY, -0.36);
+  soilBed.receiveShadow = true;
   group.add(soilBed);
 
-  // Wooden planter frame: left, right, top, bottom rails
+  // Weathered cedar planter beams: left, right, top, bottom rails
   const leftRail = new THREE.Mesh(new THREE.BoxGeometry(0.62, 21.6, 1.35), woodMat);
+  leftRail.name = 'planter-rail-left';
   leftRail.position.set(WELL_LAYOUT.left - 0.31, 10.2, 0);
   leftRail.castShadow = true;
   leftRail.receiveShadow = true;
   group.add(leftRail);
 
   const rightRail = leftRail.clone();
+  rightRail.name = 'planter-rail-right';
   rightRail.position.x = WELL_LAYOUT.right + 0.31;
   group.add(rightRail);
 
   const topRail = new THREE.Mesh(new THREE.BoxGeometry(10.7, 0.6, 1.35), woodMat);
+  topRail.name = 'planter-rail-top';
   topRail.position.set(0, WELL_LAYOUT.top + 0.3, 0);
   topRail.castShadow = true;
   group.add(topRail);
 
   const bottomRail = new THREE.Mesh(new THREE.BoxGeometry(10.7, 0.7, 1.5), darkWoodMat);
+  bottomRail.name = 'planter-rail-bottom';
   bottomRail.position.set(0, WELL_LAYOUT.bottom - 0.35, 0);
   bottomRail.castShadow = true;
   group.add(bottomRail);
 
-  // Corner posts with caps
+  // Corner posts with caps + wrought-iron corner brackets
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
+      const cx = sx * 5.35;
+      const cy = sy < 0 ? -0.35 : 20.55;
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.9, 1.6), darkWoodMat);
-      post.position.set(sx * 5.35, sy < 0 ? -0.35 : 20.55, 0);
+      post.name = 'planter-corner-post';
+      post.position.set(cx, cy, 0);
       post.castShadow = true;
       group.add(post);
+
+      // L-shaped wrought-iron bracket wrapping the outer corner
+      const bracketH = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.18), ironMat);
+      bracketH.name = 'planter-iron-bracket';
+      bracketH.position.set(cx + sx * 0.05, cy + sy * 0.42, 0.82);
+      group.add(bracketH);
+      const bracketV = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.95, 0.18), ironMat);
+      bracketV.position.set(cx + sx * 0.38, cy, 0.82);
+      group.add(bracketV);
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), ironMat);
+      stud.position.set(cx + sx * 0.38, cy + sy * 0.42, 0.9);
+      group.add(stud);
     }
   }
 
-  // Grid lines on the playfield
+  // Recessed Tetris grid hairlines + subtle corner notch ticks
   const gridPoints = [];
   for (let c = 0; c <= COLS; c += 1) {
     const x = WELL_LAYOUT.left + c;
@@ -308,23 +463,38 @@ export function createWellGroup() {
     const y = r;
     gridPoints.push(WELL_LAYOUT.left, y, 0.02, WELL_LAYOUT.right, y, 0.02);
   }
+  // Corner notches at cell intersections for a recessed socket read
+  for (let c = 0; c <= COLS; c += 1) {
+    for (let r = 0; r <= VISIBLE_ROWS; r += 1) {
+      const x = WELL_LAYOUT.left + c;
+      const y = r;
+      const tick = 0.11;
+      gridPoints.push(x - tick, y, 0.03, x + tick, y, 0.03);
+      gridPoints.push(x, y - tick, 0.03, x, y + tick, 0.03);
+    }
+  }
   const gridGeo = new THREE.BufferGeometry();
   gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3));
   const gridMat = new THREE.LineBasicMaterial({
-    color: 0x9ccc65,
+    color: 0x8f8a6e,
     transparent: true,
-    opacity: 0.16,
+    opacity: 0.14,
   });
   const grid = new THREE.LineSegments(gridGeo, gridMat);
+  grid.name = 'planter-grid-hairlines';
   group.add(grid);
 
-  // Buffer row marker (subtle hedge line above the visible rim)
+  // Subtle olive rim marker at the top of the well
   const bufferRim = new THREE.Mesh(
     new THREE.BoxGeometry(10.4, 0.06, 1.05),
-    new THREE.MeshBasicMaterial({ color: 0x81c784, transparent: true, opacity: 0.28 }),
+    new THREE.MeshBasicMaterial({ color: 0x7c8663, transparent: true, opacity: 0.2 }),
   );
+  bufferRim.name = 'planter-top-rim-marker';
   bufferRim.position.set(0, WELL_LAYOUT.top, 0);
   group.add(bufferRim);
+
+  // Trailing 3D botanical ivy vines clinging to the outer posts
+  group.add(buildIvyVine(-1), buildIvyVine(1));
 
   const boardGroup = new THREE.Group();
   boardGroup.name = 'board-blocks';
@@ -404,9 +574,16 @@ export function createZombieVisual(type = 'basic') {
   const torso = makeBox(0.44, 0.78, 0.56, ZOMBIE_COLORS.coat);
   torso.position.set(0, 1.0, 0);
   body.add(torso);
-  const shirt = makeBox(0.2, 0.34, 0.3, 0xe8e0d0);
+  const shirt = makeBox(0.2, 0.34, 0.3, ZOMBIE_COLORS.shirt);
+  shirt.name = 'zombie-shirt';
   shirt.position.set(-0.23, 1.08, 0);
   body.add(shirt);
+  // Crooked muted burgundy necktie mounted on the front (-x) face of the shirt
+  const tie = makeBox(0.06, 0.42, 0.13, ZOMBIE_COLORS.tie, 0.78, 0.02);
+  tie.name = 'zombie-tie';
+  tie.position.set(-0.365, 1.0, 0.02);
+  tie.rotation.x = 0.16;
+  body.add(tie);
 
   // Arms reach forward toward the left (-x)
   const shoulderZ = 0.37;
@@ -485,10 +662,12 @@ export function createZombieVisual(type = 'basic') {
     hat = new THREE.Group();
     const bucket = new THREE.Mesh(
       new THREE.CylinderGeometry(0.23, 0.3, 0.42, 14),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: ZOMBIE_COLORS.bucket,
-        roughness: 0.28,
-        metalness: 0.78,
+        roughness: 0.3,
+        metalness: 0.82,
+        clearcoat: 0.2,
+        clearcoatRoughness: 0.35,
       }),
     );
     bucket.position.y = 0.27;
@@ -496,7 +675,12 @@ export function createZombieVisual(type = 'basic') {
     hat.add(bucket);
     const rim = new THREE.Mesh(
       new THREE.TorusGeometry(0.3, 0.025, 6, 16),
-      new THREE.MeshStandardMaterial({ color: 0x90a4ae, metalness: 0.8, roughness: 0.25 }),
+      new THREE.MeshPhysicalMaterial({
+        color: ZOMBIE_COLORS.bucketRim,
+        metalness: 0.84,
+        roughness: 0.26,
+        clearcoat: 0.18,
+      }),
     );
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.08;
@@ -539,7 +723,7 @@ export function createZombieVisual(type = 'basic') {
   hpGroup.add(hpBg);
   const hpFill = new THREE.Mesh(
     new THREE.PlaneGeometry(0.84, 0.08),
-    new THREE.MeshBasicMaterial({ color: 0x7ed957 }),
+    new THREE.MeshBasicMaterial({ color: ZOMBIE_COLORS.hpGreen }),
   );
   hpFill.position.z = 0.005;
   hpGroup.add(hpFill);
@@ -583,7 +767,7 @@ export function setZombieChilled(group, chilled) {
       mat.emissiveIntensity = 0;
     }
   }
-  if (data.hpFill) data.hpFill.material.color.setHex(chilled ? 0x4fc3f7 : 0x7ed957);
+  if (data.hpFill) data.hpFill.material.color.setHex(chilled ? 0x6ea9c4 : ZOMBIE_COLORS.hpGreen);
 }
 
 /** Update a zombie HP bar fill width/color. */
@@ -594,7 +778,7 @@ export function updateZombieHpBar(group, hp, maxHp) {
   data.hpFill.scale.x = Math.max(0.001, ratio);
   data.hpFill.position.x = -(1 - ratio) * (data.hpWidth / 2);
   if (!data.chilled) {
-    data.hpFill.material.color.setHex(ratio > 0.6 ? 0x7ed957 : ratio > 0.3 ? 0xffd54f : 0xe53935);
+    data.hpFill.material.color.setHex(ratio > 0.6 ? ZOMBIE_COLORS.hpGreen : ratio > 0.3 ? ZOMBIE_COLORS.hpYellow : ZOMBIE_COLORS.hpRed);
   }
 }
 
@@ -607,9 +791,9 @@ export function createPeashooterDefender() {
   const group = new THREE.Group();
   group.name = 'defender-peashooter';
 
-  const green = new THREE.MeshStandardMaterial({ color: 0x43c647, roughness: 0.55 });
-  const darkGreen = new THREE.MeshStandardMaterial({ color: 0x1b6e22, roughness: 0.6 });
-  const headMat = new THREE.MeshStandardMaterial({ color: 0x5cd65f, roughness: 0.45 });
+  const green = new THREE.MeshStandardMaterial({ color: 0x54874b, roughness: 0.58 });
+  const darkGreen = new THREE.MeshStandardMaterial({ color: 0x365c33, roughness: 0.62 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0x63965a, roughness: 0.48 });
 
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.28, 14), darkGreen);
   base.position.y = 0.14;
@@ -644,7 +828,7 @@ export function createPeashooterDefender() {
   headGroup.add(snout);
   const muzzle = new THREE.Mesh(
     new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12),
-    new THREE.MeshStandardMaterial({ color: 0x0c3d10, roughness: 0.8 }),
+    new THREE.MeshStandardMaterial({ color: 0x1f3a22, roughness: 0.82 }),
   );
   muzzle.rotation.z = Math.PI / 2;
   muzzle.position.set(0.69, 0.02, 0);
@@ -676,14 +860,14 @@ export function createSunflowerDefender() {
   const group = new THREE.Group();
   group.name = 'defender-sunflower';
 
-  const green = new THREE.MeshStandardMaterial({ color: 0x43c647, roughness: 0.55 });
+  const green = new THREE.MeshStandardMaterial({ color: 0x54874b, roughness: 0.58 });
   const yellow = new THREE.MeshStandardMaterial({
-    color: 0xffd53d,
-    roughness: 0.5,
-    emissive: 0xb87600,
-    emissiveIntensity: 0.25,
+    color: 0xc99c3c,
+    roughness: 0.52,
+    emissive: 0x8a6417,
+    emissiveIntensity: 0.14,
   });
-  const brown = new THREE.MeshStandardMaterial({ color: 0x8d5524, roughness: 0.7 });
+  const brown = new THREE.MeshStandardMaterial({ color: 0x6d4527, roughness: 0.72 });
 
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.24, 12), green);
   base.position.y = 0.12;
@@ -735,14 +919,16 @@ export function createLawnmower() {
   const group = new THREE.Group();
   group.name = 'lawnmower';
 
-  const red = new THREE.MeshStandardMaterial({
-    color: 0xe53935,
-    roughness: 0.4,
+  const red = new THREE.MeshPhysicalMaterial({
+    color: 0x9c3832,
+    roughness: 0.38,
     metalness: 0.35,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.3,
   });
-  const darkRed = new THREE.MeshStandardMaterial({ color: 0x8e1b18, roughness: 0.6 });
-  const metal = new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: 0.3, metalness: 0.8 });
-  const tire = new THREE.MeshStandardMaterial({ color: 0x212121, roughness: 0.9 });
+  const darkRed = new THREE.MeshStandardMaterial({ color: 0x6e2521, roughness: 0.62 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x9aa3a8, roughness: 0.32, metalness: 0.8 });
+  const tire = new THREE.MeshStandardMaterial({ color: 0x262624, roughness: 0.9 });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.82), red);
   body.position.y = 0.38;
@@ -781,10 +967,10 @@ export function createLawnmower() {
 /** Glowing 3D projectile mesh for Pea / Snow Pea / Torchwood / Cherry blasts. */
 export function createProjectileMesh(kind = 'pea') {
   const palette = {
-    pea: { color: 0x7ed957, emissive: 0x2e7d32 },
-    snow: { color: 0x81d4fa, emissive: 0x0288d1 },
-    fire: { color: 0xffb74d, emissive: 0xe65100 },
-    cherry: { color: 0xef5350, emissive: 0xb71c1c },
+    pea: { color: 0x6fa35f, emissive: 0x355c2d },
+    snow: { color: 0x8fb8cc, emissive: 0x3a6478 },
+    fire: { color: 0xd9944f, emissive: 0x8f4a1a },
+    cherry: { color: 0xb34642, emissive: 0x6b2421 },
   };
   const style = palette[kind] || palette.pea;
   const material = new THREE.MeshStandardMaterial({
@@ -809,17 +995,17 @@ export function createHouseGroup() {
   const group = new THREE.Group();
   group.name = 'backyard-house';
 
-  const white = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.85 });
-  const trim = new THREE.MeshStandardMaterial({ color: 0xd7d0c0, roughness: 0.8 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x8e2b22, roughness: 0.75 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xdad4c6, roughness: 0.85 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0xc9c1b0, roughness: 0.8 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x4b3c35, roughness: 0.78 });
   const woodMap = getWoodTexture();
   const porchWood = new THREE.MeshStandardMaterial({
     color: woodMap ? 0xffffff : 0xa66c3c,
     map: woodMap || null,
     roughness: 0.8,
   });
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0x6d3f20, roughness: 0.7 });
-  const matMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, roughness: 0.95 });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x5d3a24, roughness: 0.7 });
+  const matMat = new THREE.MeshStandardMaterial({ color: 0x8e3b34, roughness: 0.95 });
 
   const hx = -10.2;
   // House facade (faces camera at +z)
@@ -891,7 +1077,7 @@ export function createHouseGroup() {
     const stripe = new THREE.Mesh(
       new THREE.BoxGeometry(awningWidth, 0.12, 2.9),
       new THREE.MeshStandardMaterial({
-        color: i % 2 === 0 ? 0xe53935 : 0xfff8e7,
+        color: i % 2 === 0 ? 0x8e3b34 : 0xe3dac8,
         roughness: 0.75,
       }),
     );
@@ -979,13 +1165,13 @@ export function createSunOrb() {
   group.name = 'sky-sun';
   const orb = new THREE.Mesh(
     new THREE.SphereGeometry(1.75, 20, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffe066 }),
+    new THREE.MeshBasicMaterial({ color: 0xffe4b0 }),
   );
   group.add(orb);
   const haloMat = new THREE.MeshBasicMaterial({
-    color: 0xfff59d,
+    color: 0xfff0cf,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.22,
     depthWrite: false,
   });
   for (let i = 0; i < 10; i += 1) {
@@ -1001,12 +1187,12 @@ export function createSunOrb() {
 
 /** Marker object for fallback 2D renderer constants. */
 export const SCENE_COLORS = Object.freeze({
-  sky: 0x74c7f7,
-  skyCss: '#74c7f7',
-  grassLight: '#7ed957',
-  grassDark: '#5fbf3f',
-  hpGreen: '#7ed957',
-  hpYellow: '#ffd54f',
-  hpRed: '#e53935',
-  chilled: '#4fc3f7',
+  sky: 0x9ab9cf,
+  skyCss: '#9ab9cf',
+  grassLight: '#8fa87a',
+  grassDark: '#738c62',
+  hpGreen: '#7fae5a',
+  hpYellow: '#c9a94a',
+  hpRed: '#a43b36',
+  chilled: '#6ea9c4',
 });

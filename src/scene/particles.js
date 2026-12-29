@@ -6,14 +6,14 @@ import * as THREE from 'three';
 const MAX_PARTICLES = 320;
 
 export const PARTICLE_PRESETS = Object.freeze({
-  sun: Object.freeze({ color: 0xffd54f, size: 0.16, speed: 2.2, life: 0.85, gravity: -1.4, shape: 'sphere' }),
-  leaf: Object.freeze({ color: 0x7ed957, size: 0.14, speed: 2.8, life: 0.75, gravity: 5.5, shape: 'box' }),
-  soil: Object.freeze({ color: 0x6d4c41, size: 0.12, speed: 2.4, life: 0.7, gravity: 7.5, shape: 'box' }),
-  fire: Object.freeze({ color: 0xff7043, size: 0.19, speed: 4.2, life: 0.65, gravity: 1.0, shape: 'sphere' }),
-  cherry: Object.freeze({ color: 0xe53935, size: 0.22, speed: 5.0, life: 0.75, gravity: 2.5, shape: 'sphere' }),
-  frost: Object.freeze({ color: 0x81d4fa, size: 0.13, speed: 2.6, life: 0.95, gravity: 1.6, shape: 'box' }),
-  spark: Object.freeze({ color: 0xfff176, size: 0.1, speed: 3.6, life: 0.45, gravity: 2.0, shape: 'sphere' }),
-  dust: Object.freeze({ color: 0xd7ccc8, size: 0.11, speed: 1.5, life: 0.5, gravity: 0.8, shape: 'box' }),
+  sun: Object.freeze({ color: 0xe0b85c, size: 0.16, speed: 2.2, life: 0.85, gravity: -1.4, shape: 'sphere' }),
+  leaf: Object.freeze({ color: 0x7a9a62, size: 0.14, speed: 2.8, life: 0.75, gravity: 5.5, shape: 'box' }),
+  soil: Object.freeze({ color: 0x66503f, size: 0.12, speed: 2.4, life: 0.7, gravity: 7.5, shape: 'box' }),
+  fire: Object.freeze({ color: 0xd98a52, size: 0.19, speed: 4.2, life: 0.65, gravity: 1.0, shape: 'sphere' }),
+  cherry: Object.freeze({ color: 0xb34642, size: 0.22, speed: 5.0, life: 0.75, gravity: 2.5, shape: 'sphere' }),
+  frost: Object.freeze({ color: 0x9cc0d2, size: 0.13, speed: 2.6, life: 0.95, gravity: 1.6, shape: 'box' }),
+  spark: Object.freeze({ color: 0xe6cf8a, size: 0.1, speed: 3.6, life: 0.45, gravity: 2.0, shape: 'sphere' }),
+  dust: Object.freeze({ color: 0xc9bfb2, size: 0.11, speed: 1.5, life: 0.5, gravity: 0.8, shape: 'box' }),
 });
 
 const shapeGeometries = {
@@ -97,7 +97,7 @@ export class ParticleSystem {
 
   spawnShockwave(position, options = {}) {
     if (!position) return null;
-    const color = options.color ?? 0xffd54f;
+    const color = options.color ?? 0xe0b85c;
     const geometry = new THREE.RingGeometry(0.35, 0.52, 28);
     const material = new THREE.MeshBasicMaterial({
       color,
@@ -142,7 +142,7 @@ export class ParticleSystem {
   }
 
   explosion(position, radius = 4.5) {
-    this.spawnShockwave(position, { color: 0xff7043, maxScale: radius, life: 0.7 });
+    this.spawnShockwave(position, { color: 0xd98a52, maxScale: radius, life: 0.7 });
     this.spawnBurst(position, { type: 'fire', count: 26, speed: 6.2, spread: 1.5 });
     this.spawnBurst(position, { type: 'cherry', count: 16, speed: 5.4, spread: 1.3 });
     this.spawnBurst(position, { type: 'spark', count: 20, speed: 5.8, spread: 1.4 });

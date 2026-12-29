@@ -11,6 +11,7 @@ import {
 
 const DEFAULT_TRANSITION_SECONDS = 0.85;
 const FIREFLY_COUNT = 28;
+const HORIZON_FALLBACK_HEX = 0x9ab9cf;
 const PUMPKIN_POSITIONS = Object.freeze([
   Object.freeze({ x: -5.8, z: 1.4 }),
   Object.freeze({ x: 5.6, z: 2.6 }),
@@ -37,6 +38,11 @@ function createSeededRandom(seed) {
   };
 }
 
+function finiteOr(value, fallback) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : fallback;
+}
+
 function createAtmosphereSample(phase) {
   return {
     sky: new THREE.Color(phase.skyHex),
@@ -49,6 +55,10 @@ function createAtmosphereSample(phase) {
     hemiGround: new THREE.Color(phase.hemiGroundHex),
     hemiIntensity: phase.hemiIntensity,
     nightFactor: phase.nightFactor,
+    horizonTint: new THREE.Color(
+      phase.horizonTintHex === undefined ? 0xffffff : phase.horizonTintHex,
+    ),
+    windowGlow: finiteOr(phase.windowGlow, 0),
   };
 }
 
@@ -63,6 +73,8 @@ function copySample(dest, src) {
   dest.hemiGround.copy(src.hemiGround);
   dest.hemiIntensity = src.hemiIntensity;
   dest.nightFactor = src.nightFactor;
+  dest.horizonTint.copy(src.horizonTint);
+  dest.windowGlow = src.windowGlow;
 }
 
 function lerpSample(dest, from, to, t) {
@@ -76,6 +88,8 @@ function lerpSample(dest, from, to, t) {
   dest.hemiGround.copy(from.hemiGround).lerp(to.hemiGround, t);
   dest.hemiIntensity = from.hemiIntensity + (to.hemiIntensity - from.hemiIntensity) * t;
   dest.nightFactor = from.nightFactor + (to.nightFactor - from.nightFactor) * t;
+  dest.horizonTint.copy(from.horizonTint).lerp(to.horizonTint, t);
+  dest.windowGlow = from.windowGlow + (to.windowGlow - from.windowGlow) * t;
 }
 
 function disposeGroup(root) {
@@ -277,6 +291,34 @@ export class DayNightCycle {
         hemi.groundColor.copy(sample.hemiGround);
       }
       if (typeof hemi.intensity === 'number') hemi.intensity = sample.hemiIntensity;
+    }
+
+    // Curved panoramic horizon tint (null-safe in headless/fallback mode).
+    // When no panoramic texture map is attached yet (loading/fallback), tint
+    // the muted sky fallback base color instead of washing the dome to white.
+    const horizonMaterial = hooks.horizonMaterial;
+    if (horizonMaterial && horizonMaterial.color && horizonMaterial.color.isColor) {
+      if (horizonMaterial.map) {
+        horizonMaterial.color.copy(sample.horizonTint);
+      } else {
+        horizonMaterial.color.setHex(HORIZON_FALLBACK_HEX).multiply(sample.horizonTint);
+      }
+    }
+
+    // Warm house & garden-shed window/lantern glow ramps up at Sunset/Night.
+    const windowMaterials = hooks.windowMaterials;
+    if (windowMaterials) {
+      const applyGlow = (material) => {
+        if (!material) return;
+        if (typeof material.emissiveIntensity === 'number') {
+          material.emissiveIntensity = sample.windowGlow;
+        }
+      };
+      if (Array.isArray(windowMaterials)) {
+        for (const material of windowMaterials) applyGlow(material);
+      } else {
+        applyGlow(windowMaterials);
+      }
     }
   }
 

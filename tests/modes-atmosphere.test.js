@@ -56,46 +56,52 @@ describe('wave atmosphere schedule', () => {
       id: 'day',
       label: 'DAY',
       icon: '☀️',
-      skyHex: 0x74c7f7,
-      fogHex: 0x8fd6ff,
-      fogNear: 44,
-      fogFar: 95,
-      sunHex: 0xfff5d6,
-      sunIntensity: 1.35,
-      hemiSkyHex: 0xcbeeff,
-      hemiGroundHex: 0x3b7a2a,
-      hemiIntensity: 0.78,
+      skyHex: 0x9ab9cf,
+      fogHex: 0xc2d5e0,
+      fogNear: 46,
+      fogFar: 112,
+      sunHex: 0xfff0d4,
+      sunIntensity: 1.55,
+      hemiSkyHex: 0xd4e4ef,
+      hemiGroundHex: 0x455939,
+      hemiIntensity: 0.72,
       nightFactor: 0,
+      horizonTintHex: 0xffffff,
+      windowGlow: 0.05,
     });
     expect(ATMOSPHERE_PHASES.sunset).toMatchObject({
       id: 'sunset',
       label: 'SUNSET',
       icon: '🌅',
-      skyHex: 0xf48c52,
-      fogHex: 0xe67e4d,
-      fogNear: 38,
-      fogFar: 86,
-      sunHex: 0xffb36b,
-      sunIntensity: 1.05,
-      hemiSkyHex: 0xffc699,
-      hemiGroundHex: 0x422e22,
-      hemiIntensity: 0.62,
+      skyHex: 0xb87c65,
+      fogHex: 0xc48f78,
+      fogNear: 40,
+      fogFar: 98,
+      sunHex: 0xf2b580,
+      sunIntensity: 1.15,
+      hemiSkyHex: 0xe6bfa0,
+      hemiGroundHex: 0x3b2c22,
+      hemiIntensity: 0.56,
       nightFactor: 0.45,
+      horizonTintHex: 0xe8ad8a,
+      windowGlow: 0.65,
     });
     expect(ATMOSPHERE_PHASES.night).toMatchObject({
       id: 'night',
       label: 'NIGHT',
       icon: '🌙',
-      skyHex: 0x162244,
-      fogHex: 0x1d2b4f,
-      fogNear: 28,
-      fogFar: 74,
-      sunHex: 0x9bb8ff,
-      sunIntensity: 0.58,
-      hemiSkyHex: 0x4b6399,
-      hemiGroundHex: 0x14261c,
-      hemiIntensity: 0.48,
+      skyHex: 0x1d273b,
+      fogHex: 0x222f45,
+      fogNear: 30,
+      fogFar: 82,
+      sunHex: 0x8da6cc,
+      sunIntensity: 0.62,
+      hemiSkyHex: 0x465a7e,
+      hemiGroundHex: 0x1a261d,
+      hemiIntensity: 0.44,
       nightFactor: 1,
+      horizonTintHex: 0x425374,
+      windowGlow: 1.35,
     });
   });
 
@@ -339,7 +345,7 @@ describe('DayNightCycle and camera framing polish', () => {
     const cycle = new DayNightCycle({
       atmosphereHooks: {
         scene: null,
-        skyColor: '#74c7f7',
+        skyColor: '#9ab9cf',
         sunLight: null,
         hemiLight: null,
         fog: null,
@@ -369,11 +375,11 @@ describe('DayNightCycle and camera framing polish', () => {
 
   it('attaches pumpkins/fireflies and smoothly transitions lighting, sky, and fog', () => {
     const scene = new THREE.Scene();
-    const skyColor = new THREE.Color(0x74c7f7);
+    const skyColor = new THREE.Color(0x9ab9cf);
     scene.background = skyColor;
-    scene.fog = new THREE.Fog(0x8fd6ff, 44, 95);
-    const sunLight = new THREE.DirectionalLight(0xfff5d6, 1.35);
-    const hemiLight = new THREE.HemisphereLight(0xcbeeff, 0x3b7a2a, 0.78);
+    scene.fog = new THREE.Fog(0xc2d5e0, 46, 112);
+    const sunLight = new THREE.DirectionalLight(0xfff0d4, 1.55);
+    const hemiLight = new THREE.HemisphereLight(0xd4e4ef, 0x455939, 0.72);
 
     const cycle = new DayNightCycle({
       atmosphereHooks: {
@@ -407,15 +413,15 @@ describe('DayNightCycle and camera framing polish', () => {
     cycle.update(3, 1000);
     expect(cycle.getState().phase).toBe('sunset');
     expect(cycle.getState().nightFactor).toBeCloseTo(0.45, 5);
-    expect(scene.background.getHex()).toBe(0xf48c52);
-    expect(scene.fog.color.getHex()).toBe(0xe67e4d);
-    expect(scene.fog.near).toBeCloseTo(38, 5);
-    expect(scene.fog.far).toBeCloseTo(86, 5);
-    expect(sunLight.color.getHex()).toBe(0xffb36b);
-    expect(sunLight.intensity).toBeCloseTo(1.05, 5);
-    expect(hemiLight.color.getHex()).toBe(0xffc699);
-    expect(hemiLight.groundColor.getHex()).toBe(0x422e22);
-    expect(hemiLight.intensity).toBeCloseTo(0.62, 5);
+    expect(scene.background.getHex()).toBe(0xb87c65);
+    expect(scene.fog.color.getHex()).toBe(0xc48f78);
+    expect(scene.fog.near).toBeCloseTo(40, 5);
+    expect(scene.fog.far).toBeCloseTo(98, 5);
+    expect(sunLight.color.getHex()).toBe(0xf2b580);
+    expect(sunLight.intensity).toBeCloseTo(1.15, 5);
+    expect(hemiLight.color.getHex()).toBe(0xe6bfa0);
+    expect(hemiLight.groundColor.getHex()).toBe(0x3b2c22);
+    expect(hemiLight.intensity).toBeCloseTo(0.56, 5);
     expect(cycle.fireflies.some((f) => f.visible)).toBe(true);
     expect(cycle._fireflyMaterial.opacity).toBeGreaterThan(0);
     expect(cycle.pumpkins.every((p) => p.userData.light.intensity > 0)).toBe(true);
@@ -423,19 +429,19 @@ describe('DayNightCycle and camera framing polish', () => {
     cycle.update(5, 1000);
     expect(cycle.getState().phase).toBe('night');
     expect(cycle.getState().nightFactor).toBeCloseTo(1, 5);
-    expect(scene.background.getHex()).toBe(0x162244);
-    expect(scene.fog.color.getHex()).toBe(0x1d2b4f);
-    expect(sunLight.color.getHex()).toBe(0x9bb8ff);
-    expect(sunLight.intensity).toBeCloseTo(0.58, 5);
-    expect(hemiLight.intensity).toBeCloseTo(0.48, 5);
+    expect(scene.background.getHex()).toBe(0x1d273b);
+    expect(scene.fog.color.getHex()).toBe(0x222f45);
+    expect(sunLight.color.getHex()).toBe(0x8da6cc);
+    expect(sunLight.intensity).toBeCloseTo(0.62, 5);
+    expect(hemiLight.intensity).toBeCloseTo(0.44, 5);
     expect(cycle._fireflyMaterial.opacity).toBeCloseTo(0.95, 5);
     expect(cycle.pumpkins.every((p) => p.userData.faceMaterial.emissiveIntensity > 1)).toBe(true);
 
     // Mid-transition samples stay between the previous and target palettes.
     cycle.update(7, 100);
     const midIntensity = sunLight.intensity;
-    expect(midIntensity).toBeGreaterThan(0.58);
-    expect(midIntensity).toBeLessThan(1.35);
+    expect(midIntensity).toBeGreaterThan(0.62);
+    expect(midIntensity).toBeLessThan(1.55);
 
     cycle.dispose();
     expect(scene.children).not.toContain(propsGroup);
