@@ -6,6 +6,7 @@ import { LeaderboardStore } from './modes/modeRegistry.js';
 import { GameHud } from './ui/hud.js';
 import { InputController } from './ui/controls.js';
 import { mountAlmanacUI } from './ui/almanacModal.js';
+import { mountAudioController } from './audio/audioController.js';
 
 export const HIGH_SCORE_STORAGE_KEY = 'pvz-tetris-3d:highscore';
 
@@ -123,6 +124,10 @@ export function bootstrapApp(options = {}) {
   // `engine` (engine.on('*', ({ type, payload }) => ...)), e.g.:
   //   const audio = createAudioController({ engine, ... });
   // =========================================================================
+  const audio = mountAudioController({
+    engine,
+    mountEl: document.querySelector('[data-testid="hud-extensions"]'),
+  });
 
   // =========================================================================
   // @extension:modes-atmosphere
@@ -141,6 +146,7 @@ export function bootstrapApp(options = {}) {
     overlayRoot: hudRoot,
     leaderboardStore: leaderboard,
     onOpen: () => {
+      controls.detach();
       if (engine.status === 'playing') {
         engine.pause();
         almanacPausedByOverlay = true;
@@ -148,6 +154,7 @@ export function bootstrapApp(options = {}) {
       syncHud();
     },
     onClose: () => {
+      controls.attach();
       if (almanacPausedByOverlay && engine.status === 'paused') {
         engine.resume();
       }
@@ -190,6 +197,7 @@ export function bootstrapApp(options = {}) {
     if (achievementResult.newlyUnlocked.length > 0) almanac.refresh();
     scene.render(snapshot, dtMs);
     hud.update(snapshot);
+    audio.syncState(snapshot);
 
     if (snapshot.highScore > lastPersistedHighScore) {
       lastPersistedHighScore = snapshot.highScore;
@@ -216,6 +224,7 @@ export function bootstrapApp(options = {}) {
     unsubscribeAtmosphereGameOver();
     almanac.dispose();
     atmosphere.dispose();
+    audio.dispose();
     if (typeof scene.dispose === 'function') scene.dispose();
   };
 
@@ -228,6 +237,7 @@ export function bootstrapApp(options = {}) {
     atmosphere,
     almanac,
     leaderboard,
+    audio,
     dispose,
   };
 

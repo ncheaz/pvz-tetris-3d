@@ -398,7 +398,7 @@ export class GameEngine {
       y: ghostY,
       type: this.active.type,
     });
-    this._lockActive();
+    this._lockActive({ hardDrop: true });
     return true;
   }
 
@@ -587,7 +587,20 @@ export class GameEngine {
     if (!Number.isFinite(zombie.hp)) zombie.hp = archetype.hp;
     if (!Number.isFinite(zombie.maxHp)) zombie.maxHp = Math.max(archetype.hp, zombie.hp);
     const died = applyDamage(zombie, amount);
-    if (died) this._defeatZombie(zombie, cause);
+    if (died) {
+      this._defeatZombie(zombie, cause);
+    } else {
+      this._emit('zombieHit', {
+        id: zombie.id,
+        type: zombie.type,
+        lane: zombie.lane ?? 0,
+        x: zombie.x,
+        hp: zombie.hp,
+        maxHp: zombie.maxHp,
+        damage: amount,
+        cause,
+      });
+    }
     return died;
   }
 
@@ -750,7 +763,7 @@ export class GameEngine {
   // Locking, line clears & scoring
   // ---------------------------------------------------------------------------
 
-  _lockActive() {
+  _lockActive({ hardDrop = false } = {}) {
     if (!this.active) return;
     const { type, rotation, x, y } = this.active;
     const plantId = PLANTS[type] ? PLANTS[type].plantId : type;
@@ -793,6 +806,14 @@ export class GameEngine {
     }
 
     const lines = clearedRows.length;
+    this._emit('pieceLock', {
+      type,
+      x,
+      y,
+      lines,
+      tspin,
+      hardDrop: Boolean(hardDrop),
+    });
     let points = 0;
     let basePoints = 0;
     let comboBonus = 0;

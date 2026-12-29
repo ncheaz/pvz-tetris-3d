@@ -1,0 +1,83 @@
+/* PvZ wooden audio controls mounted inside [data-testid="hud-extensions"]. */
+
+.audio-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.18rem 0.35rem 0.18rem 0.25rem;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(138, 90, 45, 0.96) 0%, rgba(79, 46, 21, 0.96) 100%);
+  border: 2px solid #d39b62;
+  box-shadow:
+    0 3px 0 #2f1a0a,
+    inset 0 1px 0 rgba(255, 236, 200, 0.35);
+  pointer-events: auto;
+}
+
+.audio-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-height: 26px;
+  padding: 0.22rem 0.5rem;
+  border-radius: 9px;
+  border: 2px solid #d39b62;
+  background: linear-gradient(180deg, #a66c3c 0%, #6b4020 100%);
+  color: #fff8e7;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #2f1a0a;
+  transition:
+    transform 0.1s ease,
+    filter 0.1s ease;
+}
+
+.audio-toggle-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.audio-toggle-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #2f1a0a;
+}
+
+.audio-toggle-btn:focus-visible,
+.audio-volume-slider:focus-visible {
+  outline: 2px solid #ffd54f;
+  outline-offset: 2px;
+}
+
+.audio-toggle-btn.muted {
+  background: linear-gradient(180deg, #7d6a58 0%, #4d3d30 100%);
+  border-color: #b9a48d;
+  color: #e8ddd0;
+}
+
+.audio-toggle-btn .audio-icon {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.audio-volume-slider {
+  width: 74px;
+  height: 18px;
+  accent-color: #ffd54f;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .audio-volume-slider {
+    width: 52px;
+  }
+
+  .audio-toggle-btn {
+    padding: 0.2rem 0.38rem;
+    font-size: 0.64rem;
+  }
+}
