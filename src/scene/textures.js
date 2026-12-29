@@ -195,7 +195,7 @@ function drawChomper(ctx, size, color, accent) {
   ctx.ellipse(size * 0.5, size * 0.42, size * 0.27, size * 0.25, 0, 0, Math.PI * 2);
   ctx.fill();
   // Open toothy maw
-  ctx.fillStyle = '#2a0b3d';
+  ctx.fillStyle = '#2a2030';
   ctx.beginPath();
   ctx.ellipse(size * 0.5, size * 0.45, size * 0.17, size * 0.1, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -215,7 +215,7 @@ function drawChomper(ctx, size, color, accent) {
     ctx.closePath();
     ctx.fill();
   }
-  ctx.fillStyle = '#7c3aed';
+  ctx.fillStyle = '#785282';
   ctx.beginPath();
   ctx.ellipse(size * 0.5, size * 0.78, size * 0.2, size * 0.08, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -288,14 +288,14 @@ function drawTorchwood(ctx, size, color, accent) {
     ctx.stroke();
   }
   // Animated-looking flame crown
-  ctx.fillStyle = '#ffd54f';
+  ctx.fillStyle = '#d9a441';
   ctx.beginPath();
   ctx.moveTo(size * 0.5, size * 0.08);
   ctx.quadraticCurveTo(size * 0.66, size * 0.26, size * 0.56, size * 0.38);
   ctx.quadraticCurveTo(size * 0.5, size * 0.28, size * 0.44, size * 0.38);
   ctx.quadraticCurveTo(size * 0.34, size * 0.26, size * 0.5, size * 0.08);
   ctx.fill();
-  ctx.fillStyle = '#fff59d';
+  ctx.fillStyle = '#efd9a0';
   ctx.beginPath();
   ctx.moveTo(size * 0.5, size * 0.17);
   ctx.quadraticCurveTo(size * 0.58, size * 0.27, size * 0.53, size * 0.34);
@@ -386,10 +386,10 @@ export function createGrassTexture(options = {}) {
   try {
     const half = size / 2;
     const tiles = [
-      { x: 0, y: 0, color: '#7ed957' },
-      { x: half, y: 0, color: '#5fbf3f' },
-      { x: 0, y: half, color: '#5fbf3f' },
-      { x: half, y: half, color: '#7ed957' },
+      { x: 0, y: 0, color: '#7d9764' },
+      { x: half, y: 0, color: '#6b8455' },
+      { x: 0, y: half, color: '#6b8455' },
+      { x: half, y: half, color: '#7d9764' },
     ];
     for (const tile of tiles) {
       ctx.fillStyle = tile.color;
@@ -406,7 +406,7 @@ export function createGrassTexture(options = {}) {
       const y = nextRandom() * size;
       const len = size * (0.014 + nextRandom() * 0.025);
       const light = nextRandom() > 0.5;
-      ctx.strokeStyle = light ? 'rgba(190,255,150,0.35)' : 'rgba(30,105,35,0.35)';
+      ctx.strokeStyle = light ? 'rgba(198,214,170,0.32)' : 'rgba(45,70,35,0.32)';
       ctx.lineWidth = Math.max(1, size * 0.005);
       ctx.beginPath();
       ctx.moveTo(x, y);
@@ -434,7 +434,7 @@ export function createWoodTexture(options = {}) {
   const ctx = safeContext(canvas);
   if (!canvas || !ctx) return null;
   try {
-    const base = options.tint || '#a66c3c';
+    const base = options.tint || '#8a6a4e';
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, size, size);
     const plankCount = 4;
