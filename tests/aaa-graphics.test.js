@@ -376,6 +376,97 @@ describe('3D backyard diorama, PBR entities, and coordinated atmosphere', () => 
     expect(() => env.dispose()).not.toThrow();
   });
 
+  it('seats yard props on the lawn, aligns the house gable, and mounts the side window on the right wall', () => {
+    const env = createBackyardEnvironment();
+    try {
+      env.group.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      for (const name of [
+        'cedar-fence',
+        'hedges-and-flowerbeds',
+        'porch-terracotta-pot-left',
+        'porch-terracotta-pot-right',
+        'shed-firewood',
+      ]) {
+        const object = env.group.getObjectByName(name);
+        expect(object, `${name} should exist`).toBeTruthy();
+        box.setFromObject(object);
+        expect(box.min.y, `${name} should rest on the lawn`).toBeLessThanOrEqual(-0.55);
+      }
+
+      const firewood = env.group.getObjectByName('shed-firewood');
+      const bottomLogs = [];
+      firewood.traverse((node) => {
+        if (node.isMesh && node.name.includes('-1-')) bottomLogs.push(node);
+      });
+      expect(bottomLogs).toHaveLength(4);
+      for (const log of bottomLogs) {
+        box.setFromObject(log);
+        expect(box.min.y).toBeLessThanOrEqual(-0.55);
+      }
+
+      const gable = env.group.getObjectByName('house-gable');
+      const ridge = env.group.getObjectByName('house-roof-ridge');
+      const gableBox = new THREE.Box3().setFromObject(gable);
+      const ridgeBox = new THREE.Box3().setFromObject(ridge);
+      expect(gableBox.max.y).toBeLessThanOrEqual(ridgeBox.max.y);
+
+      const sideWindow = env.group.getObjectByName('house-side-window');
+      expect(sideWindow).toBeTruthy();
+      expect(sideWindow.rotation.y).toBeCloseTo(Math.PI / 2, 5);
+      const windowBox = new THREE.Box3().setFromObject(sideWindow);
+      // Flush with the right wall plane x = -7.4, thin along X, wide along Z.
+      expect(windowBox.min.x).toBeGreaterThanOrEqual(-7.4001);
+      expect(windowBox.max.x - windowBox.min.x).toBeLessThan(0.4);
+      expect(windowBox.max.z - windowBox.min.z).toBeGreaterThan(1);
+      expect((windowBox.min.z + windowBox.max.z) / 2).toBeCloseTo(-5.9, 1);
+    } finally {
+      env.dispose();
+    }
+  });
+
+  it('disposes per-environment cloned textures on teardown without disposing shared source textures', () => {
+    const sourceMaps = {
+      lawnTurf: new THREE.Texture(),
+      gardenStone: new THREE.Texture(),
+      weatheredCedar: new THREE.Texture(),
+      pottingSoil: new THREE.Texture(),
+    };
+    const sourceBumps = {
+      lawnTurf: new THREE.Texture(),
+      gardenStone: new THREE.Texture(),
+      weatheredCedar: new THREE.Texture(),
+    };
+    const env = createBackyardEnvironment({
+      textures: { textures: sourceMaps, bumpTextures: sourceBumps },
+    });
+    const sources = new Set([...Object.values(sourceMaps), ...Object.values(sourceBumps)]);
+    const clones = new Set();
+    env.group.traverse((node) => {
+      if (!node.material) return;
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      for (const material of materials) {
+        for (const key of ['map', 'bumpMap', 'roughnessMap', 'metalnessMap', 'normalMap', 'emissiveMap', 'alphaMap']) {
+          const texture = material[key];
+          if (texture && !sources.has(texture)) clones.add(texture);
+        }
+      }
+    });
+    expect(clones.size).toBeGreaterThan(0);
+
+    const disposedClones = new Set();
+    const disposedSources = new Set();
+    for (const texture of clones) {
+      texture.addEventListener('dispose', () => disposedClones.add(texture));
+    }
+    for (const texture of sources) {
+      texture.addEventListener('dispose', () => disposedSources.add(texture));
+    }
+    env.dispose();
+    expect(disposedClones.size).toBe(clones.size);
+    expect(disposedSources.size).toBe(0);
+  });
+
   it('builds beveled MeshPhysicalMaterial plant blocks and an ornate garden planter well', () => {
     for (const type of PIECE_TYPES) {
       const block = createPlantBlockMesh(type);

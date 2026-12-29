@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import { LANES } from '../engine/constants.js';
 
+const GROUND_Y = -0.6;
+
 function seededRandom(seed) {
   let state = seed >>> 0;
   return () => {
@@ -31,10 +33,11 @@ function resolveTextures(textures) {
   return { maps, bumps };
 }
 
-function cloneWithRepeat(texture, repeatX, repeatY) {
+function cloneWithRepeat(texture, repeatX, repeatY, ownedTextures = null) {
   if (!texture) return null;
   try {
     const clone = typeof texture.clone === 'function' ? texture.clone() : texture;
+    if (ownedTextures && clone && clone !== texture) ownedTextures.add(clone);
     clone.wrapS = THREE.RepeatWrapping;
     clone.wrapT = THREE.RepeatWrapping;
     if (Number.isFinite(repeatX) && Number.isFinite(repeatY)) {
@@ -98,12 +101,12 @@ function buildHorizonCyclorama({ maps }) {
 // Mowed lawn + lane markers + cobblestone path
 // ---------------------------------------------------------------------------
 
-function buildLawn({ maps, bumps }) {
+function buildLawn({ maps, bumps, ownedTextures }) {
   const group = new THREE.Group();
   group.name = 'backyard-ground';
 
-  const lawnMap = cloneWithRepeat(maps.lawnTurf || null, 9, 7);
-  const lawnBump = cloneWithRepeat(bumps.lawnTurf || null, 9, 7);
+  const lawnMap = cloneWithRepeat(maps.lawnTurf || null, 9, 7, ownedTextures);
+  const lawnBump = cloneWithRepeat(bumps.lawnTurf || null, 9, 7, ownedTextures);
   const lawnMat = new THREE.MeshStandardMaterial({
     color: lawnMap ? 0xe6ebd8 : 0x6d8458,
     map: lawnMap,
@@ -116,7 +119,7 @@ function buildLawn({ maps, bumps }) {
   const lawn = new THREE.Mesh(new THREE.PlaneGeometry(68, 52), lawnMat);
   lawn.name = 'backyard-lawn';
   lawn.rotation.x = -Math.PI / 2;
-  lawn.position.set(1, -0.6, 1);
+  lawn.position.set(1, GROUND_Y, 1);
   lawn.receiveShadow = true;
   group.add(lawn);
 
@@ -140,8 +143,8 @@ function buildLawn({ maps, bumps }) {
   // Cobblestone & flagstone walkway leading from porch steps toward the well.
   const pathGroup = new THREE.Group();
   pathGroup.name = 'cobblestone-path';
-  const pathMap = cloneWithRepeat(maps.gardenStone || null, 4, 2);
-  const pathBump = cloneWithRepeat(bumps.gardenStone || null, 4, 2);
+  const pathMap = cloneWithRepeat(maps.gardenStone || null, 4, 2, ownedTextures);
+  const pathBump = cloneWithRepeat(bumps.gardenStone || null, 4, 2, ownedTextures);
   const pathMat = new THREE.MeshStandardMaterial({
     color: pathMap ? 0xe8e2d5 : 0x9b9384,
     map: pathMap,
@@ -241,13 +244,13 @@ function buildMullionedWindow(parent, x, y, z, width, height, glassMaterial, tri
   return windowGroup;
 }
 
-function buildColonialHouse({ maps, bumps, windowMaterials }) {
+function buildColonialHouse({ maps, bumps, windowMaterials, ownedTextures }) {
   const group = new THREE.Group();
   group.name = 'colonial-house';
   const hx = -11.2;
 
-  const stoneMap = cloneWithRepeat(maps.gardenStone || null, 2, 1);
-  const stoneBump = cloneWithRepeat(bumps.gardenStone || null, 2, 1);
+  const stoneMap = cloneWithRepeat(maps.gardenStone || null, 2, 1, ownedTextures);
+  const stoneBump = cloneWithRepeat(bumps.gardenStone || null, 2, 1, ownedTextures);
   const foundationMat = new THREE.MeshStandardMaterial({
     color: stoneMap ? 0xd9d2c3 : 0x8f887a,
     map: stoneMap,
@@ -281,8 +284,8 @@ function buildColonialHouse({ maps, bumps, windowMaterials }) {
     roughness: 0.68,
     metalness: 0.05,
   });
-  const cedarMap = cloneWithRepeat(maps.weatheredCedar || null, 2, 2);
-  const cedarBump = cloneWithRepeat(bumps.weatheredCedar || null, 2, 2);
+  const cedarMap = cloneWithRepeat(maps.weatheredCedar || null, 2, 2, ownedTextures);
+  const cedarBump = cloneWithRepeat(bumps.weatheredCedar || null, 2, 2, ownedTextures);
   const porchMat = new THREE.MeshStandardMaterial({
     color: cedarMap ? 0xd9c2a4 : 0xa8865f,
     map: cedarMap,
@@ -328,7 +331,7 @@ function buildColonialHouse({ maps, bumps, windowMaterials }) {
   const gableShape = new THREE.Shape();
   gableShape.moveTo(-3.7, 0);
   gableShape.lineTo(3.7, 0);
-  gableShape.lineTo(0, 3.15);
+  gableShape.lineTo(0, 2.25);
   gableShape.closePath();
   const gable = new THREE.Mesh(new THREE.ExtrudeGeometry(gableShape, { depth: 0.45, bevelEnabled: false }), sidingMat);
   gable.name = 'house-gable';
@@ -360,8 +363,21 @@ function buildColonialHouse({ maps, bumps, windowMaterials }) {
   buildMullionedWindow(group, hx + 0.15, 5.55, -2.8, 1.28, 1.52, windowGlassMat, trimMat, 2, 2);
   buildMullionedWindow(group, hx - 1.75, 2.65, -2.8, 1.28, 1.52, windowGlassMat, trimMat, 2, 2);
   buildMullionedWindow(group, hx + 3.15, 4.3, -2.8, 1.12, 1.42, windowGlassMat, trimMat, 2, 2);
-  // Side gable window
-  buildMullionedWindow(group, hx + 3.84, 5.55, -5.9, 1.15, 1.5, windowGlassMat, trimMat, 2, 2);
+  // Side gable window (mounted on the +X wall, normal facing outward).
+  const sideWindow = buildMullionedWindow(
+    group,
+    hx + 3.86,
+    5.55,
+    -5.9,
+    1.15,
+    1.5,
+    windowGlassMat,
+    trimMat,
+    2,
+    2,
+  );
+  sideWindow.name = 'house-side-window';
+  sideWindow.rotation.y = Math.PI / 2;
 
   // Porch deck + steps
   addBox(group, 7.6, 0.44, 4.9, porchMat, hx, -0.32, -0.55, 'porch-deck');
@@ -470,11 +486,11 @@ function buildColonialHouse({ maps, bumps, windowMaterials }) {
   for (const offset of [-0.25, 3.3]) {
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.26, 0.52, 10), terracottaMat);
     pot.name = `porch-terracotta-pot-${offset < 0 ? 'left' : 'right'}`;
-    pot.position.set(hx + offset, 0.35, 2.55);
+    pot.position.set(hx + offset, GROUND_Y + 0.26, 2.55);
     makeShadowed(pot);
     group.add(pot);
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 10), terracottaMat);
-    rim.position.set(hx + offset, 0.62, 2.55);
+    rim.position.set(hx + offset, GROUND_Y + 0.53, 2.55);
     group.add(rim);
     const foliageMat = new THREE.MeshStandardMaterial({ color: 0x4b633c, roughness: 0.85 });
     const bloomMat = new THREE.MeshStandardMaterial({
@@ -482,7 +498,7 @@ function buildColonialHouse({ maps, bumps, windowMaterials }) {
       roughness: 0.72,
     });
     const foliage = new THREE.Mesh(new THREE.SphereGeometry(0.34, 9, 7), foliageMat);
-    foliage.position.set(hx + offset, 0.85, 2.55);
+    foliage.position.set(hx + offset, GROUND_Y + 0.76, 2.55);
     foliage.scale.y = 0.8;
     makeShadowed(foliage);
     group.add(foliage);
@@ -491,7 +507,7 @@ function buildColonialHouse({ maps, bumps, windowMaterials }) {
       const angle = (f / 4) * Math.PI * 2;
       bloom.position.set(
         hx + offset + Math.cos(angle) * 0.24,
-        1.04 + (f % 2) * 0.08,
+        GROUND_Y + 0.95 + (f % 2) * 0.08,
         2.55 + Math.sin(angle) * 0.24,
       );
       group.add(bloom);
@@ -526,14 +542,14 @@ function stoneMatForBrickCap(foundationMat) {
 // Rustic garden shed with warm lantern
 // ---------------------------------------------------------------------------
 
-function buildGardenShed({ maps, bumps, windowMaterials }) {
+function buildGardenShed({ maps, bumps, windowMaterials, ownedTextures }) {
   const group = new THREE.Group();
   group.name = 'garden-shed';
   const sx = 19.5;
   const sz = -10.5;
 
-  const cedarMap = cloneWithRepeat(maps.weatheredCedar || null, 2, 2);
-  const cedarBump = cloneWithRepeat(bumps.weatheredCedar || null, 2, 2);
+  const cedarMap = cloneWithRepeat(maps.weatheredCedar || null, 2, 2, ownedTextures);
+  const cedarBump = cloneWithRepeat(bumps.weatheredCedar || null, 2, 2, ownedTextures);
   const wallMat = new THREE.MeshStandardMaterial({
     color: cedarMap ? 0xcbb292 : 0x8e6d4f,
     map: cedarMap,
@@ -546,7 +562,7 @@ function buildGardenShed({ maps, bumps, windowMaterials }) {
   const trimMat = new THREE.MeshStandardMaterial({ color: 0xd9c8aa, roughness: 0.8 });
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.4, metalness: 0.7 });
 
-  addBox(group, 5.0, 0.55, 4.0, new THREE.MeshStandardMaterial({ color: 0x8f887a, roughness: 0.9 }), sx, -0.25, sz, 'shed-foundation');
+  addBox(group, 5.0, 0.55, 4.0, new THREE.MeshStandardMaterial({ color: 0x8f887a, roughness: 0.9 }), sx, GROUND_Y + 0.275, sz, 'shed-foundation');
   addBox(group, 4.7, 3.4, 3.7, wallMat, sx, 1.65, sz, 'shed-walls');
   // Vertical batten trim
   for (let i = 0; i < 8; i += 1) {
@@ -605,19 +621,24 @@ function buildGardenShed({ maps, bumps, windowMaterials }) {
   group.add(lanternCap);
   addBox(group, 0.1, 0.22, 0.1, ironMat, sx - 1.75, 3.1, sz + 2.05);
 
-  // Stacked firewood beside shed
+  // Stacked firewood beside shed, resting on the lawn.
+  const firewood = new THREE.Group();
+  firewood.name = 'shed-firewood';
+  firewood.position.y = GROUND_Y;
   const logMat = new THREE.MeshStandardMaterial({ color: 0x6f543a, roughness: 0.95 });
   const logGeo = new THREE.CylinderGeometry(0.14, 0.15, 0.9, 7);
   for (let row = 0; row < 2; row += 1) {
     for (let i = 0; i < 4; i += 1) {
       const log = new THREE.Mesh(logGeo, logMat);
-      log.position.set(sx - 2.95 - i * 0.01, 0.1 + row * 0.26, sz + 0.4 + i * 0.28);
+      log.name = `shed-firewood-log-${row + 1}-${i + 1}`;
+      log.position.set(sx - 2.95 - i * 0.01, 0.15 + row * 0.26, sz + 0.4 + i * 0.28);
       log.rotation.z = Math.PI / 2;
       log.rotation.y = 0.2;
       makeShadowed(log);
-      group.add(log);
+      firewood.add(log);
     }
   }
+  group.add(firewood);
 
   return group;
 }
@@ -626,12 +647,12 @@ function buildGardenShed({ maps, bumps, windowMaterials }) {
 // Weathered cedar fence
 // ---------------------------------------------------------------------------
 
-function buildCedarFence({ maps, bumps }) {
+function buildCedarFence({ maps, bumps, ownedTextures }) {
   const group = new THREE.Group();
   group.name = 'cedar-fence';
 
-  const cedarMap = cloneWithRepeat(maps.weatheredCedar || null, 6, 1);
-  const cedarBump = cloneWithRepeat(bumps.weatheredCedar || null, 6, 1);
+  const cedarMap = cloneWithRepeat(maps.weatheredCedar || null, 6, 1, ownedTextures);
+  const cedarBump = cloneWithRepeat(bumps.weatheredCedar || null, 6, 1, ownedTextures);
   const woodMat = new THREE.MeshStandardMaterial({
     color: cedarMap ? 0xdcc3a2 : 0x9c6b3c,
     map: cedarMap,
@@ -655,32 +676,33 @@ function buildCedarFence({ maps, bumps }) {
     const height = 2.15 + (random() - 0.5) * 0.18;
     const picket = new THREE.Mesh(picketGeo, woodMat);
     picket.name = `fence-picket-${index + 1}`;
-    picket.position.set(x, 0.45 + height / 2, z + (random() - 0.5) * 0.03);
+    picket.position.set(x, GROUND_Y + height / 2, z + (random() - 0.5) * 0.03);
     picket.scale.y = height;
     picket.rotation.z = (random() - 0.5) * 0.025;
     makeShadowed(picket);
     group.add(picket);
     const tip = new THREE.Mesh(tipGeo, woodMat);
     tip.rotation.y = Math.PI / 4;
-    tip.position.set(x, 0.45 + height + 0.16, z);
+    tip.position.set(x, GROUND_Y + height + 0.16, z);
     group.add(tip);
     index += 1;
   }
   // Cap rails and posts
   const span = endX - startX;
   const midX = (startX + endX) / 2;
-  for (const y of [0.95, 1.85]) {
-    addBox(group, span + 0.5, 0.16, 0.16, capMat, midX, y, z - 0.12, `fence-rail-${y}`);
+  for (const yOffset of [0.5, 1.4]) {
+    addBox(group, span + 0.5, 0.16, 0.16, capMat, midX, GROUND_Y + yOffset, z - 0.12, `fence-rail-${yOffset}`);
   }
+  const postHeight = 2.65;
   for (let x = startX; x <= endX + 0.1; x += 4.2) {
-    addBox(group, 0.28, 2.65, 0.28, capMat, x, 1.45, z - 0.1, 'fence-post');
+    addBox(group, 0.28, postHeight, 0.28, capMat, x, GROUND_Y + postHeight / 2, z - 0.1, 'fence-post');
     const postCap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.3, 4), capMat);
     postCap.rotation.y = Math.PI / 4;
-    postCap.position.set(x, 2.94, z - 0.1);
+    postCap.position.set(x, GROUND_Y + postHeight + 0.15, z - 0.1);
     group.add(postCap);
   }
   // Mossy stone base curbing
-  addBox(group, span + 0.8, 0.34, 0.56, curbMat, midX, 0.36, z + 0.04, 'fence-stone-curb');
+  addBox(group, span + 0.8, 0.34, 0.56, curbMat, midX, GROUND_Y + 0.17, z + 0.04, 'fence-stone-curb');
   return group;
 }
 
@@ -691,7 +713,7 @@ function buildCedarFence({ maps, bumps }) {
 function buildTree({ kind, x, z, scale, seed }) {
   const group = new THREE.Group();
   group.name = `tree-${kind}`;
-  group.position.set(x, -0.6, z);
+  group.position.set(x, GROUND_Y, z);
   group.scale.setScalar(scale);
 
   const barkMat = new THREE.MeshStandardMaterial({
@@ -791,7 +813,7 @@ function buildTrees() {
   return group;
 }
 
-function buildHedgesAndFlowerbeds({ maps, bumps }) {
+function buildHedgesAndFlowerbeds({ maps, bumps, ownedTextures }) {
   const group = new THREE.Group();
   group.name = 'hedges-and-flowerbeds';
   const random = seededRandom(0xbead5);
@@ -800,16 +822,16 @@ function buildHedgesAndFlowerbeds({ maps, bumps }) {
   const hedgeMatDark = new THREE.MeshStandardMaterial({ color: 0x38502f, roughness: 0.96 });
 
   const hedgeSpecs = [
-    [-1.6, 0.72, -6.4, 3.4, 1.5, 1.1],
-    [3.3, 0.72, -6.55, 3.8, 1.45, 1.1],
-    [8.2, 0.72, -6.5, 3.6, 1.5, 1.15],
-    [13.0, 0.72, -6.55, 3.4, 1.4, 1.1],
-    [-7.2, 0.42, 3.1, 0.9, 0.85, 3.0],
-    [5.85, 0.42, 3.15, 3.4, 0.85, 0.9],
-    [-6.05, 0.42, -5.2, 0.85, 0.8, 2.6],
-    [6.05, 0.42, -5.0, 0.85, 0.8, 2.8],
+    [-1.6, -6.4, 3.4, 1.5, 1.1],
+    [3.3, -6.55, 3.8, 1.45, 1.1],
+    [8.2, -6.5, 3.6, 1.5, 1.15],
+    [13.0, -6.55, 3.4, 1.4, 1.1],
+    [-7.2, 3.1, 0.9, 0.85, 3.0],
+    [5.85, 3.15, 3.4, 0.85, 0.9],
+    [-6.05, -5.2, 0.85, 0.8, 2.6],
+    [6.05, -5.0, 0.85, 0.8, 2.8],
   ];
-  hedgeSpecs.forEach(([x, y, z, w, h, d], index) => {
+  hedgeSpecs.forEach(([x, z, w, h, d], index) => {
     const hedge = addBox(
       group,
       w,
@@ -817,7 +839,7 @@ function buildHedgesAndFlowerbeds({ maps, bumps }) {
       d,
       index % 2 === 0 ? hedgeMat : hedgeMatDark,
       x,
-      y,
+      GROUND_Y - 0.04 + h / 2,
       z,
       `boxwood-hedge-${index + 1}`,
     );
@@ -839,7 +861,7 @@ function buildHedgesAndFlowerbeds({ maps, bumps }) {
 
   // Brick flowerbed borders with muted lavender, marigold, and ivory blossoms.
   const brickMat = new THREE.MeshStandardMaterial({ color: 0x7c4638, roughness: 0.92 });
-  const soilMap = cloneWithRepeat(maps.pottingSoil || null, 2, 1);
+  const soilMap = cloneWithRepeat(maps.pottingSoil || null, 2, 1, ownedTextures);
   const soilMat = new THREE.MeshStandardMaterial({
     color: soilMap ? 0x6b5c4f : 0x3d2c20,
     map: soilMap,
@@ -859,14 +881,14 @@ function buildHedgesAndFlowerbeds({ maps, bumps }) {
   bedSpecs.forEach((bed, bedIndex) => {
     const bedGroup = new THREE.Group();
     bedGroup.name = `brick-flowerbed-${bedIndex + 1}`;
-    bedGroup.position.set(bed.x, 0, bed.z);
-    // Brick border rails
-    addBox(bedGroup, bed.w, 0.38, 0.18, brickMat, 0, 0.23, bed.d / 2);
-    addBox(bedGroup, bed.w, 0.38, 0.18, brickMat, 0, 0.23, -bed.d / 2);
-    addBox(bedGroup, 0.18, 0.38, bed.d, brickMat, -bed.w / 2, 0.23, 0);
-    addBox(bedGroup, 0.18, 0.38, bed.d, brickMat, bed.w / 2, 0.23, 0);
+    bedGroup.position.set(bed.x, GROUND_Y, bed.z);
+    // Brick border rails (seated on the lawn plane).
+    addBox(bedGroup, bed.w, 0.38, 0.18, brickMat, 0, 0.19, bed.d / 2);
+    addBox(bedGroup, bed.w, 0.38, 0.18, brickMat, 0, 0.19, -bed.d / 2);
+    addBox(bedGroup, 0.18, 0.38, bed.d, brickMat, -bed.w / 2, 0.19, 0);
+    addBox(bedGroup, 0.18, 0.38, bed.d, brickMat, bed.w / 2, 0.19, 0);
     // Soil bed
-    const soil = addBox(bedGroup, bed.w - 0.25, 0.14, bed.d - 0.25, soilMat, 0, 0.12, 0);
+    const soil = addBox(bedGroup, bed.w - 0.25, 0.14, bed.d - 0.25, soilMat, 0, 0.1, 0);
     soil.receiveShadow = true;
     // Blossom clusters
     const flowerCount = Math.max(3, Math.floor(bed.w / 0.6));
@@ -874,13 +896,13 @@ function buildHedgesAndFlowerbeds({ maps, bumps }) {
       const fx = -bed.w / 2 + 0.45 + (i / Math.max(1, flowerCount - 1)) * (bed.w - 0.9);
       const fz = (random() - 0.5) * (bed.d - 0.45);
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.42, 5), stemMat);
-      stem.position.set(fx, 0.41, fz);
+      stem.position.set(fx, 0.36, fz);
       bedGroup.add(stem);
       const blossom = new THREE.Mesh(
         new THREE.SphereGeometry(0.13 + random() * 0.04, 8, 6),
         blossomMats[(i + bedIndex) % blossomMats.length],
       );
-      blossom.position.set(fx, 0.66 + random() * 0.08, fz);
+      blossom.position.set(fx, 0.61 + random() * 0.08, fz);
       blossom.scale.y = 0.8;
       makeShadowed(blossom);
       bedGroup.add(blossom);
@@ -895,7 +917,7 @@ function buildHedgesAndFlowerbeds({ maps, bumps }) {
 // Garden props + drifting pollen + sky
 // ---------------------------------------------------------------------------
 
-function buildGardenProps({ maps, bumps }) {
+function buildGardenProps({ maps, bumps, ownedTextures }) {
   const group = new THREE.Group();
   group.name = 'garden-props';
 
@@ -924,7 +946,7 @@ function buildGardenProps({ maps, bumps }) {
   handle.position.set(-0.36, 0.62, 0);
   handle.rotation.z = Math.PI / 2;
   can.add(handle);
-  can.position.set(7.35, -0.5, -4.3);
+  can.position.set(7.35, GROUND_Y - 0.035, -4.3);
   can.rotation.y = -0.6;
   group.add(can);
 
@@ -952,7 +974,7 @@ function buildGardenProps({ maps, bumps }) {
   group.add(pots);
 
   // Mossy garden stepping stones scattered near the path
-  const stoneMap = cloneWithRepeat(maps.gardenStone || null, 2, 2);
+  const stoneMap = cloneWithRepeat(maps.gardenStone || null, 2, 2, ownedTextures);
   const mossStoneMat = new THREE.MeshStandardMaterial({
     color: stoneMap ? 0xcfc9b8 : 0x999382,
     map: stoneMap,
@@ -1111,17 +1133,18 @@ export function createBackyardEnvironment({ textures = null, scene = null } = {}
   const group = new THREE.Group();
   group.name = 'backyard-environment';
   const windowMaterials = [];
+  const clonedTextures = new Set();
 
   const horizonMesh = buildHorizonCyclorama({ maps });
   group.add(horizonMesh);
 
-  group.add(buildLawn({ maps, bumps }));
-  group.add(buildColonialHouse({ maps, bumps, windowMaterials }));
-  group.add(buildCedarFence({ maps, bumps }));
+  group.add(buildLawn({ maps, bumps, ownedTextures: clonedTextures }));
+  group.add(buildColonialHouse({ maps, bumps, windowMaterials, ownedTextures: clonedTextures }));
+  group.add(buildCedarFence({ maps, bumps, ownedTextures: clonedTextures }));
   group.add(buildTrees());
-  group.add(buildHedgesAndFlowerbeds({ maps, bumps }));
-  group.add(buildGardenShed({ maps, bumps, windowMaterials }));
-  group.add(buildGardenProps({ maps, bumps }));
+  group.add(buildHedgesAndFlowerbeds({ maps, bumps, ownedTextures: clonedTextures }));
+  group.add(buildGardenShed({ maps, bumps, windowMaterials, ownedTextures: clonedTextures }));
+  group.add(buildGardenProps({ maps, bumps, ownedTextures: clonedTextures }));
 
   const pollenSystem = buildPollenSystem();
   group.add(pollenSystem);
@@ -1168,6 +1191,15 @@ export function createBackyardEnvironment({ textures = null, scene = null } = {}
       if (geometry && typeof geometry.dispose === 'function') {
         try {
           geometry.dispose();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    for (const texture of clonedTextures) {
+      if (texture && typeof texture.dispose === 'function') {
+        try {
+          texture.dispose();
         } catch {
           /* ignore */
         }
