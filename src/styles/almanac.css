@@ -1,0 +1,428 @@
+/* Crazy Dave's Almanac, atmosphere badge, leaderboard & achievement styling. */
+/* Loaded independently of main.css so the core lawn HUD stays untouched. */
+
+.almanac-hud-mounted {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.atmosphere-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  border: 2px solid rgba(211, 155, 98, 0.65);
+  background: linear-gradient(180deg, #9bd8ff 0%, #62b5ec 100%);
+  color: #17324a;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(31, 63, 89, 0.55);
+  transition: background 0.4s ease, color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.atmosphere-badge[data-phase='sunset'] {
+  background: linear-gradient(180deg, #ffd08a 0%, #f28a4b 100%);
+  color: #4a2107;
+  box-shadow: 0 3px 0 rgba(130, 56, 15, 0.6);
+}
+
+.atmosphere-badge[data-phase='night'] {
+  background: linear-gradient(180deg, #3a4f85 0%, #1a2748 100%);
+  color: #e7edff;
+  border-color: rgba(155, 184, 255, 0.55);
+  box-shadow: 0 0 14px rgba(120, 150, 255, 0.35), 0 3px 0 #0d1528;
+}
+
+.almanac-btn {
+  white-space: nowrap;
+}
+
+.almanac-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  pointer-events: auto;
+  background: radial-gradient(circle at 50% 30%, rgba(35, 61, 25, 0.55) 0%, rgba(13, 20, 10, 0.84) 78%);
+  backdrop-filter: blur(3px);
+}
+
+.almanac-overlay[hidden] {
+  display: none !important;
+}
+
+.almanac-dialog {
+  width: min(980px, 96vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  border: 5px solid var(--wood-mid, #6b4020);
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(107, 64, 32, 0.035) 0,
+      rgba(107, 64, 32, 0.035) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    linear-gradient(180deg, #fdf3d6 0%, #eed9a6 100%);
+  color: var(--text-dark, #2b1a0c);
+  box-shadow:
+    inset 0 0 0 4px rgba(255, 255, 255, 0.35),
+    0 24px 60px rgba(0, 0, 0, 0.58);
+  overflow: hidden;
+}
+
+.almanac-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem 0.75rem;
+  background: linear-gradient(180deg, rgba(107, 64, 32, 0.16) 0%, rgba(107, 64, 32, 0.04) 100%);
+  border-bottom: 3px solid rgba(107, 64, 32, 0.35);
+}
+
+.almanac-kicker {
+  display: inline-block;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #7d5a2a;
+  margin-bottom: 0.15rem;
+}
+
+.almanac-header h2 {
+  font-size: clamp(1.15rem, 2.6vw, 1.65rem);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #2e6b1c;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.almanac-close-btn {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  border: 2px solid #7d5a2a;
+  background: linear-gradient(180deg, #c99a5b 0%, #8f5f2c 100%);
+  color: #fff8e7;
+  font-size: 1rem;
+  font-weight: 900;
+  box-shadow: 0 3px 0 #4a2e19;
+  transition: transform 0.1s ease;
+}
+
+.almanac-close-btn:hover {
+  transform: translateY(-2px);
+}
+
+.almanac-close-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #4a2e19;
+}
+
+.almanac-tabs {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 1.1rem 0.55rem;
+  border-bottom: 2px solid rgba(107, 64, 32, 0.25);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.almanac-tab {
+  padding: 0.45rem 0.85rem;
+  border-radius: 10px 10px 6px 6px;
+  border: 2px solid #a07843;
+  background: linear-gradient(180deg, #e8d3a4 0%, #d2b477 100%);
+  color: #4a2e19;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.almanac-tab:hover {
+  transform: translateY(-1px);
+}
+
+.almanac-tab.active {
+  background: linear-gradient(180deg, #9ce45c 0%, #4ea32b 100%);
+  border-color: #2c6316;
+  color: #fff;
+  box-shadow: 0 3px 0 #2c6316;
+}
+
+.almanac-body {
+  padding: 0.9rem 1.1rem 1.1rem;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.almanac-panel[hidden] {
+  display: none !important;
+}
+
+.almanac-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 0.7rem;
+}
+
+.almanac-card {
+  padding: 0.7rem 0.75rem;
+  border-radius: 14px;
+  border: 2px solid rgba(107, 64, 32, 0.32);
+  background: linear-gradient(180deg, rgba(255, 252, 240, 0.92) 0%, rgba(241, 224, 184, 0.92) 100%);
+  box-shadow: 0 3px 0 rgba(107, 64, 32, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.almanac-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.almanac-swatch {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  border: 3px solid #6b4020;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 2px 0 rgba(0, 0, 0, 0.18);
+}
+
+.almanac-swatch.zombie-swatch {
+  display: grid;
+  place-items: center;
+  font-size: 1.15rem;
+  background: linear-gradient(180deg, #a9c49e 0%, #6f8f6b 100%);
+}
+
+.almanac-card-kicker {
+  display: block;
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+  color: #8a6a3a;
+}
+
+.almanac-card-title {
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: #2e6b1c;
+  line-height: 1.1;
+}
+
+.almanac-card-ability {
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: #3f2c17;
+}
+
+.almanac-card-quip {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  font-style: italic;
+  color: #6a4a1f;
+  padding-top: 0.35rem;
+  border-top: 1px dashed rgba(107, 64, 32, 0.3);
+}
+
+.almanac-zombie-stats {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  color: #3f2c17;
+}
+
+.almanac-zombie-stats span {
+  padding: 0.18rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(107, 64, 32, 0.12);
+  border: 1px solid rgba(107, 64, 32, 0.25);
+}
+
+.almanac-boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.7rem;
+}
+
+.almanac-board {
+  padding: 0.65rem 0.7rem;
+  border-radius: 14px;
+  border: 2px solid rgba(107, 64, 32, 0.32);
+  background: rgba(255, 252, 240, 0.88);
+}
+
+.almanac-board h3 {
+  font-size: 0.86rem;
+  font-weight: 900;
+  color: #2e6b1c;
+  margin-bottom: 0.4rem;
+}
+
+.almanac-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+}
+
+.almanac-table th {
+  text-align: left;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7d5a2a;
+  padding: 0.2rem 0.3rem;
+  border-bottom: 1px solid rgba(107, 64, 32, 0.25);
+}
+
+.almanac-table td {
+  padding: 0.22rem 0.3rem;
+  border-bottom: 1px dashed rgba(107, 64, 32, 0.16);
+}
+
+.almanac-table .almanac-rank {
+  font-weight: 900;
+  color: #8a6a3a;
+}
+
+.almanac-table .almanac-score {
+  font-weight: 900;
+  color: #2e6b1c;
+}
+
+.almanac-empty-row td {
+  text-align: center;
+  font-style: italic;
+  color: #7d5a2a;
+  padding: 0.55rem 0.3rem;
+}
+
+.almanac-achievements {
+  margin-top: 0.9rem;
+}
+
+.almanac-achievements-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: #2e6b1c;
+  margin-bottom: 0.5rem;
+}
+
+.almanac-achievements-title span {
+  font-size: 0.72rem;
+  color: #7d5a2a;
+}
+
+.almanac-achievement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.55rem;
+}
+
+.almanac-achievement-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 12px;
+  border: 2px solid rgba(107, 64, 32, 0.28);
+  background: rgba(255, 252, 240, 0.72);
+}
+
+.almanac-achievement-card.unlocked {
+  border-color: #4ea32b;
+  background: linear-gradient(180deg, #f5ffd9 0%, #dff0b5 100%);
+  box-shadow: 0 3px 0 rgba(44, 99, 22, 0.45);
+}
+
+.almanac-achievement-card.locked {
+  opacity: 0.72;
+  filter: grayscale(0.35);
+}
+
+.achievement-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.achievement-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.achievement-copy strong {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #2e6b1c;
+}
+
+.achievement-copy span {
+  font-size: 0.68rem;
+  line-height: 1.3;
+  color: #4d351c;
+}
+
+.achievement-copy em {
+  font-style: normal;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7d5a2a;
+}
+
+.almanac-achievement-card.unlocked .achievement-copy em {
+  color: #2c6316;
+}
+
+@media (max-width: 720px) {
+  .almanac-dialog {
+    max-height: 94vh;
+  }
+
+  .almanac-header {
+    padding: 0.7rem 0.8rem 0.6rem;
+  }
+
+  .almanac-tabs {
+    padding: 0.5rem 0.8rem 0.45rem;
+  }
+
+  .almanac-body {
+    padding: 0.7rem 0.8rem 0.85rem;
+  }
+
+  .atmosphere-badge {
+    padding: 0.32rem 0.45rem;
+    font-size: 0.64rem;
+  }
+
+  .almanac-btn {
+    padding: 0.32rem 0.5rem;
+    font-size: 0.7rem;
+  }
+}

@@ -418,6 +418,10 @@ export class GameHud {
     });
   }
 
+  getSelectedMode() {
+    return this.selectedMode;
+  }
+
   setSelectedMode(mode) {
     if (!MODES.includes(mode)) return;
     this.selectedMode = mode;

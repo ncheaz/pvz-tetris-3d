@@ -49,8 +49,8 @@ export const CAMERA_PRESET_NAMES = Object.freeze(['classic', 'isometric', 'drama
 export const CAMERA_PRESETS = Object.freeze({
   classic: Object.freeze({
     name: 'classic',
-    position: Object.freeze([1.5, 11.2, 26.5]),
-    lookAt: Object.freeze([1.5, 9.8, 0]),
+    position: Object.freeze([1.8, 11.6, 31.2]),
+    lookAt: Object.freeze([1.8, 10.2, 0]),
   }),
   isometric: Object.freeze({
     name: 'isometric',
@@ -64,10 +64,10 @@ export const CAMERA_PRESETS = Object.freeze({
   }),
 });
 
-const DEFENDER_POSITIONS = Object.freeze([
-  { x: 5.85, z: laneToWorldZ(0) + 1, kind: 'peashooter', lane: 0 },
-  { x: 5.85, z: laneToWorldZ(2), kind: 'sunflower', lane: 2 },
-  { x: 5.85, z: laneToWorldZ(4) - 1, kind: 'peashooter', lane: 4 },
+export const DEFENDER_POSITIONS = Object.freeze([
+  Object.freeze({ x: 6.55, z: laneToWorldZ(0) + 1, kind: 'peashooter', lane: 0 }),
+  Object.freeze({ x: 6.55, z: laneToWorldZ(2), kind: 'sunflower', lane: 2 }),
+  Object.freeze({ x: 6.55, z: laneToWorldZ(4) - 1, kind: 'peashooter', lane: 4 }),
 ]);
 
 export function getCameraPresets() {
