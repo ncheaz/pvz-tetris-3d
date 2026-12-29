@@ -156,7 +156,10 @@ describe('3D entity builders', () => {
     for (const type of PIECE_TYPES) {
       const block = createPlantBlockMesh(type);
       expect(block.userData.type).toBe(type);
-      expect(block.children.length).toBeGreaterThanOrEqual(3);
+      expect(block.children.length).toBeGreaterThanOrEqual(1);
+      const body = block.children[0];
+      expect(body.material.isMeshPhysicalMaterial).toBe(true);
+      expect(body.material.clearcoat).toBeGreaterThan(0);
       const ghost = createGhostBlockMesh(type);
       expect(ghost.userData.isGhostBlock).toBe(true);
       expect(ghost.children.length).toBeGreaterThanOrEqual(2);

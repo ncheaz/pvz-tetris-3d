@@ -3,6 +3,7 @@
 // 2D canvas fallback when WebGL context creation is unavailable.
 
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   COLS,
   VISIBLE_ROWS,
@@ -27,6 +28,7 @@ import {
   laneToWorldZ,
   zombieXToWorldX,
   registerSharedTextures,
+  refreshSharedTextures,
   createWellGroup,
   createPlantBlockMesh,
   createGhostBlockMesh,
@@ -37,11 +39,13 @@ import {
   createSunflowerDefender,
   createLawnmower,
   createProjectileMesh,
-  createHouseGroup,
-  createFenceGroup,
-  createCloud,
-  createSunOrb,
 } from './entities.js';
+import { createBackyardEnvironment } from './environment.js';
+import {
+  loadSceneAssets,
+  disposeSceneAssets,
+  countManifestAssets,
+} from './assets.js';
 import { createParticleSystem } from './particles.js';
 
 export const CAMERA_PRESET_NAMES = Object.freeze(['classic', 'isometric', 'dramatic']);
@@ -110,10 +114,21 @@ export class LawnScene {
     this.skyColor = new THREE.Color(SCENE_COLORS.sky);
     this.sunLight = null;
     this.hemiLight = null;
+    this.rimLight = null;
     this.wellGroup = null;
     this.boardGroup = null;
     this.activeGroup = null;
     this.ghostGroup = null;
+    this.environment = null;
+    this.environmentRT = null;
+    this.environmentEnabled = false;
+    this.horizonMesh = null;
+    this.windowMaterials = [];
+    this.pollenSystem = null;
+    this.assets = null;
+    this._assetsLoadedCount = 0;
+    this._assetsFailedCount = 0;
+    this._assetsTotalCount = countManifestAssets();
 
     this._boardBlocks = new Map();
     this._zombieVisuals = new Map();
@@ -199,7 +214,7 @@ export class LawnScene {
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 0.96;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
 
       canvas.dataset.renderer = 'webgl';
@@ -233,92 +248,83 @@ export class LawnScene {
     this.scene = scene;
     this.skyColor = new THREE.Color(SCENE_COLORS.sky);
     scene.background = this.skyColor;
-    scene.fog = new THREE.Fog(SCENE_COLORS.sky, 42, 95);
+    scene.fog = new THREE.Fog(0xc2d5e0, 46, 112);
 
     const aspect = this._width / this._height;
-    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.1, 220);
+    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.1, 240);
 
-    // Lighting
-    this.hemiLight = new THREE.HemisphereLight(0xdff3ff, 0x4c7a34, 1.05);
-    scene.add(this.hemiLight);
+    // Local high-resolution asset pack (async in browsers, clean no-op in Node).
+    const assets = loadSceneAssets({
+      renderer: this.renderer,
+      onAssetLoaded: () => this._handleAssetLoaded(),
+      onAssetError: () => this._handleAssetLoaded(),
+    });
+    this.assets = assets;
+    this._assetsLoadedCount = Number(assets.loadedCount) || 0;
+    this._assetsFailedCount = Number(assets.failedCount) || 0;
+    this._assetsTotalCount = Number(assets.totalCount) || this._assetsTotalCount;
+    if (assets && assets.ready && typeof assets.ready.then === 'function') {
+      assets.ready
+        .then(() => {
+          if (this._disposed || this.mode !== 'webgl' || !this.scene) return;
+          this._refreshEnvironmentFromAssets();
+        })
+        .catch(() => {
+          /* asset load failures fall back to procedural materials */
+        });
+    }
 
-    this.sunLight = new THREE.DirectionalLight(0xfff2c4, 2.05);
-    this.sunLight.position.set(15, 25, 13);
-    this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 2048;
-    this.sunLight.shadow.mapSize.height = 2048;
-    this.sunLight.shadow.camera.near = 1;
-    this.sunLight.shadow.camera.far = 80;
-    this.sunLight.shadow.camera.left = -24;
-    this.sunLight.shadow.camera.right = 24;
-    this.sunLight.shadow.camera.top = 26;
-    this.sunLight.shadow.camera.bottom = -14;
-    this.sunLight.shadow.bias = -0.0005;
-    scene.add(this.sunLight);
-    scene.add(this.sunLight.target);
-    this.sunLight.target.position.set(0, 4, 0);
+    // Image-Based Lighting via PMREMGenerator + RoomEnvironment.
+    this._setupEnvironmentLighting(scene);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.22);
-    scene.add(ambient);
-
-    // Procedural textures
+    // Procedural fallback textures + shared material bindings for loaded assets.
     const plantTextures = {};
     for (const type of PIECE_TYPES) {
       plantTextures[type] = createPlantTexture(type);
     }
-    const grassTexture = createGrassTexture({ repeatX: 13, repeatY: 10 });
+    const grassTexture = createGrassTexture({ repeatX: 9, repeatY: 7 });
     const woodTexture = createWoodTexture({ repeatX: 2, repeatY: 2 });
-    registerSharedTextures({ plantTextures, grassTexture, woodTexture });
-
-    // Backyard lawn plane: x -24..28, z -18..22, y = -0.6
-    const lawnGeo = new THREE.PlaneGeometry(52, 40);
-    const lawnMat = new THREE.MeshStandardMaterial({
-      color: grassTexture ? 0xffffff : 0x6ec447,
-      map: grassTexture || null,
-      roughness: 0.95,
-      metalness: 0,
+    registerSharedTextures({
+      plantTextures,
+      grassTexture,
+      woodTexture,
+      assets,
+      bumpTextures: assets.bumpTextures || null,
     });
-    const lawn = new THREE.Mesh(lawnGeo, lawnMat);
-    lawn.rotation.x = -Math.PI / 2;
-    lawn.position.set(2, -0.6, 2);
-    lawn.receiveShadow = true;
-    lawn.name = 'backyard-lawn';
-    scene.add(lawn);
 
-    // Subtle lane stripes on the right-side zombie approach lawn
-    for (let lane = 0; lane < LANES; lane += 1) {
-      const stripe = new THREE.Mesh(
-        new THREE.PlaneGeometry(13.2, 1.5),
-        new THREE.MeshBasicMaterial({
-          color: lane % 2 === 0 ? 0x9be36f : 0x4e9e35,
-          transparent: true,
-          opacity: 0.16,
-          depthWrite: false,
-        }),
-      );
-      stripe.rotation.x = -Math.PI / 2;
-      stripe.position.set(12.75, -0.58, laneToWorldZ(lane));
-      scene.add(stripe);
-    }
+    // Three-point outdoor lighting: warm sun, sky/earth hemisphere, cool rim.
+    this.hemiLight = new THREE.HemisphereLight(0xd4e4ef, 0x455939, 0.72);
+    scene.add(this.hemiLight);
 
-    // Backyard props
-    scene.add(createHouseGroup());
-    scene.add(createFenceGroup());
+    this.sunLight = new THREE.DirectionalLight(0xfff0d4, 1.55);
+    this.sunLight.position.set(18, 28, 16);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.width = 2048;
+    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.camera.near = 1;
+    this.sunLight.shadow.camera.far = 90;
+    this.sunLight.shadow.camera.left = -26;
+    this.sunLight.shadow.camera.right = 26;
+    this.sunLight.shadow.camera.top = 28;
+    this.sunLight.shadow.camera.bottom = -14;
+    this.sunLight.shadow.normalBias = 0.03;
+    this.sunLight.shadow.bias = -0.0004;
+    scene.add(this.sunLight);
+    scene.add(this.sunLight.target);
+    this.sunLight.target.position.set(0, 4, 0);
 
-    const sunOrb = createSunOrb();
-    sunOrb.position.set(15.5, 21.5, -16);
-    scene.add(sunOrb);
-    this.sunOrb = sunOrb;
+    this.rimLight = new THREE.DirectionalLight(0xa8c4dc, 0.38);
+    this.rimLight.position.set(-16, 14, -14);
+    this.rimLight.castShadow = false;
+    scene.add(this.rimLight);
 
-    for (let i = 0; i < 6; i += 1) {
-      const cloud = createCloud(1.1 + (i % 3) * 0.35);
-      cloud.position.set(-19 + i * 7.5, 18.5 + (i % 2) * 2.6, -19 - (i % 2) * 2);
-      cloud.userData.driftSpeed = 0.2 + (i % 3) * 0.13;
-      scene.add(cloud);
-      this.clouds.push(cloud);
-    }
+    const ambient = new THREE.AmbientLight(0xffffff, 0.12);
+    scene.add(ambient);
 
-    // Garden-planter Tetris well
+    // Elaborate 3D suburban backyard diorama (horizon, house, trees, shed).
+    this._buildEnvironment(scene);
+
+    // Ornate garden-planter Tetris well
     const wellGroup = createWellGroup();
     scene.add(wellGroup);
     this.wellGroup = wellGroup;
@@ -357,6 +363,62 @@ export class LawnScene {
 
     this.particles = createParticleSystem(scene);
     this._rebuildSharedScene = true;
+  }
+
+  _setupEnvironmentLighting(scene) {
+    this.environmentEnabled = false;
+    this.environmentRT = null;
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const roomEnvironment = new RoomEnvironment();
+      const envRT = pmrem.fromScene(roomEnvironment, 0.04);
+      this.environmentRT = envRT;
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 0.42;
+      this.environmentEnabled = true;
+      if (typeof roomEnvironment.dispose === 'function') roomEnvironment.dispose();
+      if (typeof pmrem.dispose === 'function') pmrem.dispose();
+    } catch {
+      this.environmentEnabled = false;
+    }
+  }
+
+  _buildEnvironment(scene) {
+    if (this.environment || !scene) return;
+    const environment = createBackyardEnvironment({
+      textures: this.assets,
+      scene,
+    });
+    this.environment = environment;
+    this.horizonMesh = environment.horizonMesh || null;
+    this.windowMaterials = Array.isArray(environment.windowMaterials)
+      ? environment.windowMaterials
+      : [];
+    this.clouds = Array.isArray(environment.clouds) ? environment.clouds : [];
+    this.sunOrb = environment.sunOrb || null;
+    this.pollenSystem = environment.pollenSystem || null;
+  }
+
+  _refreshEnvironmentFromAssets() {
+    if (!this.scene) return;
+    if (this.environment && typeof this.environment.dispose === 'function') {
+      try {
+        this.environment.dispose();
+      } catch {
+        /* ignore environment rebuild disposal failures */
+      }
+    }
+    this.environment = null;
+    refreshSharedTextures();
+    this._buildEnvironment(this.scene);
+  }
+
+  _handleAssetLoaded() {
+    if (!this.assets) return;
+    this._assetsLoadedCount = Number(this.assets.loadedCount) || 0;
+    this._assetsFailedCount = Number(this.assets.failedCount) || 0;
+    this._assetsTotalCount = Number(this.assets.totalCount) || this._assetsTotalCount;
+    refreshSharedTextures();
   }
 
   _initFallback() {
@@ -441,6 +503,11 @@ export class LawnScene {
       cameraPreset: this.cameraPreset,
       canvasWidth,
       canvasHeight,
+      environmentEnabled: Boolean(this.environmentEnabled),
+      loadedAssetsCount: this._assetsLoadedCount,
+      failedAssetsCount: this._assetsFailedCount,
+      totalAssetsCount: this._assetsTotalCount,
+      graphicsProfile: 'aaa-pbr',
     };
   }
 
@@ -453,8 +520,11 @@ export class LawnScene {
         hemiLight: null,
         fog: null,
         wellGroup: null,
+        horizonMaterial: null,
+        windowMaterials: [],
       };
     }
+    const self = this;
     return {
       scene: this.scene,
       skyColor: this.skyColor,
@@ -462,6 +532,16 @@ export class LawnScene {
       hemiLight: this.hemiLight,
       fog: this.scene.fog,
       wellGroup: this.wellGroup,
+      get horizonMaterial() {
+        return self.environment && self.environment.horizonMesh
+          ? self.environment.horizonMesh.material
+          : null;
+      },
+      get windowMaterials() {
+        return self.environment && Array.isArray(self.environment.windowMaterials)
+          ? self.environment.windowMaterials
+          : [];
+      },
     };
   }
 
@@ -868,6 +948,13 @@ export class LawnScene {
       cloud.position.x += (cloud.userData.driftSpeed || 0.25) * dtSeconds;
       if (cloud.position.x > 30) cloud.position.x = -26;
     }
+    if (
+      this.pollenSystem &&
+      this.pollenSystem.userData &&
+      typeof this.pollenSystem.userData.update === 'function'
+    ) {
+      this.pollenSystem.userData.update(this.time);
+    }
     for (const defender of this.defenders) {
       const data = defender.group.userData;
       const bob = Math.sin(this.time * 2 + (data.bobPhase || 0)) * 0.06;
@@ -910,10 +997,10 @@ export class LawnScene {
     try {
       // Sky + lawn backdrop
       const skyGradient = ctx.createLinearGradient(0, 0, 0, h);
-      skyGradient.addColorStop(0, '#5fb8f5');
-      skyGradient.addColorStop(0.45, '#a8dcff');
-      skyGradient.addColorStop(0.46, '#7ed957');
-      skyGradient.addColorStop(1, '#3f8f2f');
+      skyGradient.addColorStop(0, '#8faec4');
+      skyGradient.addColorStop(0.45, '#c2d5e0');
+      skyGradient.addColorStop(0.46, '#8fa87a');
+      skyGradient.addColorStop(1, '#6d855a');
       ctx.fillStyle = skyGradient;
       ctx.fillRect(0, 0, w, h);
 
@@ -929,20 +1016,20 @@ export class LawnScene {
       }
 
       // Sun orb
-      ctx.fillStyle = 'rgba(255, 224, 102, 0.9)';
+      ctx.fillStyle = 'rgba(255, 228, 176, 0.9)';
       ctx.beginPath();
       ctx.arc(w * 0.86, h * 0.13, Math.min(w, h) * 0.055, 0, Math.PI * 2);
       ctx.fill();
 
       // House facade on left
-      ctx.fillStyle = '#f2efe6';
+      ctx.fillStyle = '#dad4c6';
       ctx.fillRect(w * 0.04, h * 0.3, w * 0.17, h * 0.5);
-      ctx.fillStyle = '#8e2b22';
+      ctx.fillStyle = '#4b3c35';
       ctx.fillRect(w * 0.03, h * 0.26, w * 0.19, h * 0.06);
       ctx.fillStyle = '#a66c3c';
       ctx.fillRect(w * 0.02, h * 0.8, w * 0.21, h * 0.1);
       for (let i = 0; i < 6; i += 1) {
-        ctx.fillStyle = i % 2 === 0 ? '#e53935' : '#fff8e7';
+        ctx.fillStyle = i % 2 === 0 ? '#8e3b34' : '#e3dac8';
         ctx.fillRect(w * 0.05 + i * (w * 0.025), h * 0.36, w * 0.025, h * 0.05);
       }
 
@@ -964,12 +1051,12 @@ export class LawnScene {
       const wellCenterX = w * 0.38;
       const wx0 = wellCenterX - bw / 2;
 
-      ctx.fillStyle = '#263238';
+      ctx.fillStyle = '#3a3028';
       ctx.fillRect(wx0 - 8, wellY - 8, bw + 16, bh + 16);
-      ctx.strokeStyle = '#8b5a2b';
+      ctx.strokeStyle = '#8a6a4e';
       ctx.lineWidth = 8;
       ctx.strokeRect(wx0 - 8, wellY - 8, bw + 16, bh + 16);
-      ctx.strokeStyle = 'rgba(156, 204, 101, 0.25)';
+      ctx.strokeStyle = 'rgba(143, 138, 110, 0.22)';
       ctx.lineWidth = 1;
       for (let c = 0; c <= COLS; c += 1) {
         ctx.beginPath();
@@ -1042,8 +1129,8 @@ export class LawnScene {
         const zx = lanesLeft + ex * (lanesRight - lanesLeft);
         const zy = h * 0.32 + (Number.isFinite(zombie.lane) ? zombie.lane : 0) * (h * 0.11);
         const chilled = Boolean(zombie.chilled || zombie.chillTimer > 0);
-        const bodyColor = chilled ? '#81d4fa' : '#6b5b4d';
-        const skinColor = chilled ? '#b3e5fc' : '#9dbb86';
+        const bodyColor = chilled ? '#8fb8cc' : '#54483e';
+        const skinColor = chilled ? '#b7d4e0' : '#7e8f71';
         ctx.fillStyle = bodyColor;
         ctx.fillRect(zx - 10, zy - 20, 20, 30);
         ctx.fillStyle = skinColor;
@@ -1051,7 +1138,7 @@ export class LawnScene {
         ctx.arc(zx, zy - 28, 10, 0, Math.PI * 2);
         ctx.fill();
         if (zombie.type === 'conehead') {
-          ctx.fillStyle = '#f57c00';
+          ctx.fillStyle = '#b86228';
           ctx.beginPath();
           ctx.moveTo(zx, zy - 48);
           ctx.lineTo(zx - 10, zy - 34);
@@ -1059,10 +1146,10 @@ export class LawnScene {
           ctx.closePath();
           ctx.fill();
         } else if (zombie.type === 'buckethead') {
-          ctx.fillStyle = '#b0bec5';
+          ctx.fillStyle = '#8c979e';
           ctx.fillRect(zx - 11, zy - 44, 22, 14);
         } else if (zombie.type === 'flag') {
-          ctx.fillStyle = '#e53935';
+          ctx.fillStyle = '#a43b36';
           ctx.fillRect(zx + 8, zy - 46, 18, 12);
           ctx.fillRect(zx + 6, zy - 52, 3, 34);
         }
@@ -1070,7 +1157,7 @@ export class LawnScene {
           const ratio = Math.max(0, Math.min(1, zombie.hp / zombie.maxHp));
           ctx.fillStyle = '#1a1a1a';
           ctx.fillRect(zx - 16, zy - 54, 32, 5);
-          ctx.fillStyle = chilled ? '#4fc3f7' : ratio > 0.5 ? '#7ed957' : '#e53935';
+          ctx.fillStyle = chilled ? '#6ea9c4' : ratio > 0.5 ? '#7fae5a' : '#a43b36';
           ctx.fillRect(zx - 15, zy - 53, 30 * ratio, 3);
         }
       }
@@ -1080,11 +1167,11 @@ export class LawnScene {
       defPositions.forEach((t, i) => {
         const dx = w * 0.53;
         const dy = h * 0.32 + t * h * 0.44;
-        ctx.fillStyle = i === 1 ? '#8d5524' : '#43c647';
+        ctx.fillStyle = i === 1 ? '#6d4527' : '#54874b';
         ctx.beginPath();
         ctx.arc(dx, dy, Math.min(w, h) * 0.024, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = i === 1 ? '#ffd53d' : '#1b6e22';
+        ctx.fillStyle = i === 1 ? '#c99c3c' : '#365c33';
         ctx.beginPath();
         ctx.arc(dx - 3, dy - 5, Math.min(w, h) * 0.017, 0, Math.PI * 2);
         ctx.fill();
@@ -1093,7 +1180,7 @@ export class LawnScene {
       // Lawnmowers
       const mowerCount = snapshot && Number.isFinite(snapshot.lawnmowers) ? snapshot.lawnmowers : 2;
       for (let i = 0; i < Math.min(2, mowerCount); i += 1) {
-        ctx.fillStyle = '#e53935';
+        ctx.fillStyle = '#9c3832';
         ctx.fillRect(w * 0.51, h * (0.27 + i * 0.48), w * 0.035, h * 0.04);
         ctx.fillStyle = '#212121';
         ctx.beginPath();
@@ -1125,6 +1212,26 @@ export class LawnScene {
     if (this.particles) {
       this.particles.dispose();
       this.particles = null;
+    }
+    if (this.environment && typeof this.environment.dispose === 'function') {
+      try {
+        this.environment.dispose();
+      } catch {
+        /* ignore */
+      }
+      this.environment = null;
+    }
+    if (this.environmentRT && typeof this.environmentRT.dispose === 'function') {
+      try {
+        this.environmentRT.dispose();
+      } catch {
+        /* ignore */
+      }
+      this.environmentRT = null;
+    }
+    if (this.assets) {
+      disposeSceneAssets(this.assets);
+      this.assets = null;
     }
     if (this.mode === 'webgl' && this.renderer) {
       try {
